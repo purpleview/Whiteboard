@@ -358,6 +358,16 @@ function startBackendServer(port) {
 
     io.on("connection", function (socket) {
         let whiteboardId = null;
+
+        // The rooms of everybody who looks at the whiteboard of this client: the editable
+        // whiteboard and its read-only twin
+        function roomsOfWhiteboard() {
+            const editableId = ReadOnlyBackendService.isReadOnly(whiteboardId)
+                ? ReadOnlyBackendService.getIdFromReadOnlyId(whiteboardId)
+                : whiteboardId;
+            return [editableId, ReadOnlyBackendService.getReadOnlyId(editableId)];
+        }
+
         socket.on("disconnect", function () {
             WhiteboardInfoBackendService.leave(socket.id, whiteboardId);
             socket.compress(false).broadcast.to(whiteboardId).emit("refreshUserBadges", null); //Removes old user Badges
@@ -405,7 +415,7 @@ function startBackendServer(port) {
                 socket.join(whiteboardId); //Joins room name=wid
                 const screenResolution = content["windowWidthHeight"];
                 WhiteboardInfoBackendService.join(socket.id, whiteboardId, screenResolution);
-                socket.broadcast.emit("userJoined");
+                socket.broadcast.to(roomsOfWhiteboard()).emit("userJoined");
             } else {
                 socket.emit("wrongAccessToken", true);
             }
@@ -425,11 +435,14 @@ function startBackendServer(port) {
         });
 
         socket.on("toggleToolbar", function (content) {
+            // as for drawing: only a client that may edit the whiteboard decides about it
+            if (!whiteboardId || ReadOnlyBackendService.isReadOnly(whiteboardId)) return;
+
             content = escapeAllContentStrings(content);
             if (!isObject(content)) return;
             if (accessToken === "" || accessToken == content["at"]) {
                 const value = content["value"];
-                socket.broadcast.emit("toggleToolbar", value);
+                socket.broadcast.to(roomsOfWhiteboard()).emit("toggleToolbar", value);
             }
         });
     });

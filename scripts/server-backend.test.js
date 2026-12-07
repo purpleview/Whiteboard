@@ -725,3 +725,78 @@ describe("untrusted whiteboard ids and events", () => {
         expect(await loadWhiteboard(other)).toHaveLength(1);
     });
 });
+
+// EN-3891: these events went to the clients of every whiteboard on the server
+describe("events for the participants of one whiteboard", () => {
+    test("Shows or hides the toolbar only on the whiteboard of the agent", async () => {
+        const wid = "ws-toolbar-rooms";
+        const agent = await joinWhiteboard(wid);
+        const customer = await joinWhiteboard(wid);
+        const viewer = await joinWhiteboard(ReadOnlyBackendService.getReadOnlyId(wid));
+        const stranger = await joinWhiteboard("ws-toolbar-other-board");
+        const strangeViewer = await joinWhiteboard(
+            ReadOnlyBackendService.getReadOnlyId("ws-toolbar-other-board")
+        );
+
+        agent.emit("toggleToolbar", { value: true });
+        await flush(agent);
+        await Promise.all([customer, viewer, stranger, strangeViewer].map(flush));
+
+        expect(receivedEvents(customer, "toggleToolbar")).toEqual([[true]]);
+        expect(receivedEvents(viewer, "toggleToolbar")).toEqual([[true]]);
+        expect(receivedEvents(stranger, "toggleToolbar")).toEqual([]);
+        expect(receivedEvents(strangeViewer, "toggleToolbar")).toEqual([]);
+    });
+
+    test("Ignores toggleToolbar of a client that has not joined a whiteboard", async () => {
+        const wid = "ws-toolbar-not-joined";
+        const customer = await joinWhiteboard(wid);
+        const outsider = io(baseUrl, { path: "/ws-api", transports: ["websocket"] });
+        sockets.push(outsider);
+        outsider.wid = "ws-toolbar-outsider";
+
+        outsider.emit("toggleToolbar", { value: true });
+        await flush(outsider);
+        await flush(customer);
+
+        expect(receivedEvents(customer, "toggleToolbar")).toEqual([]);
+    });
+
+    test("Ignores toggleToolbar of a read-only viewer", async () => {
+        const wid = "ws-toolbar-viewer";
+        const customer = await joinWhiteboard(wid);
+        const viewer = await joinWhiteboard(ReadOnlyBackendService.getReadOnlyId(wid));
+
+        viewer.emit("toggleToolbar", { value: true });
+        await flush(viewer);
+        await flush(customer);
+
+        expect(receivedEvents(customer, "toggleToolbar")).toEqual([]);
+    });
+
+    test("Announces a new user only on its whiteboard and the read-only twin", async () => {
+        const wid = "ws-joined-rooms";
+        const agent = await joinWhiteboard(wid);
+        const viewer = await joinWhiteboard(ReadOnlyBackendService.getReadOnlyId(wid));
+        const stranger = await joinWhiteboard("ws-joined-other-board");
+        [agent, viewer, stranger].forEach((socket) => (socket.received.length = 0));
+
+        await joinWhiteboard(wid);
+        // flush() joins again, which the others on the same whiteboard get to hear as well
+        await Promise.all([agent, viewer, stranger].map(flush));
+
+        expect(receivedEvents(agent, "userJoined").length).toBeGreaterThanOrEqual(1);
+        expect(receivedEvents(viewer, "userJoined").length).toBeGreaterThanOrEqual(1);
+        expect(receivedEvents(stranger, "userJoined")).toEqual([]);
+    });
+
+    test("Announces a read-only viewer to the editors of the whiteboard", async () => {
+        const wid = "ws-joined-viewer";
+        const agent = await joinWhiteboard(wid);
+
+        await joinWhiteboard(ReadOnlyBackendService.getReadOnlyId(wid));
+        await flush(agent);
+
+        expect(receivedEvents(agent, "userJoined").length).toBeGreaterThanOrEqual(1);
+    });
+});

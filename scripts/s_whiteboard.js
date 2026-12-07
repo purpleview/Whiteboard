@@ -38,11 +38,13 @@ module.exports = {
             delete savedUndos[wid];
             delete savedTimestamps[wid];
             // delete the corresponding file too
-            fs.unlink(fileDatabasePath(wid), function (err) {
-                if (err) {
-                    return console.log(err);
-                }
-            });
+            if (config.backend.enableFileDatabase) {
+                fs.unlink(fileDatabasePath(wid), function (err) {
+                    if (err) {
+                        return console.log(err);
+                    }
+                });
+            }
         } else if (tool === "undo") {
             //Undo an action
             if (!savedUndos[wid]) {

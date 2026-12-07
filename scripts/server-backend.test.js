@@ -625,3 +625,103 @@ describe("websocket disconnect", () => {
         expect(WhiteboardInfoBackendService.leave).toHaveBeenCalledWith(leavingId, wid);
     });
 });
+
+// EN-3889: whatever a client sends must neither stop the server nor reach another whiteboard
+describe("untrusted whiteboard ids and events", () => {
+    const health = () => fetch(`${baseUrl}/api/health`).then((res) => res.status);
+
+    test.each(["../escape", "a/b", "board.json", "a b", ""])(
+        "The REST API answers 400 for the whiteboard id %p",
+        async (wid) => {
+            const query = new URLSearchParams({ wid });
+
+            expect((await fetch(`${baseUrl}/api/loadwhiteboard?${query}`)).status).toBe(400);
+            expect((await fetch(`${baseUrl}/api/getReadOnlyWid?${query}`)).status).toBe(400);
+            expect((await draw({ wid, t: "clear" })).status).toBe(400);
+            expect((await upload({ wid, imagedata: PNG_BASE64 })).status).toBe(400);
+        }
+    );
+
+    test("The REST API answers 400 without a whiteboard id or with a list of ids", async () => {
+        expect((await fetch(`${baseUrl}/api/loadwhiteboard`)).status).toBe(400);
+        expect((await fetch(`${baseUrl}/api/getReadOnlyWid?wid=a&wid=b`)).status).toBe(400);
+        expect((await upload({ imagedata: PNG_BASE64 })).status).toBe(400);
+    });
+
+    test("Ignores events without content and keeps running", async () => {
+        const socket = await joinWhiteboard("ws-empty-events");
+
+        ["joinWhiteboard", "drawToWhiteboard", "updateScreenResolution", "toggleToolbar"].forEach(
+            (event) => {
+                socket.emit(event);
+                socket.emit(event, null);
+                socket.emit(event, "text");
+                socket.emit(event, 42);
+            }
+        );
+        await flush(socket);
+
+        expect(await health()).toBe(200);
+    });
+
+    test("Does not let a client join a whiteboard with an invalid id", async () => {
+        const socket = io(baseUrl, { path: "/ws-api", transports: ["websocket"] });
+        sockets.push(socket);
+        socket.received = [];
+        socket.onAny((event, ...args) => socket.received.push([event, ...args]));
+
+        socket.emit("joinWhiteboard", { wid: "../escape", windowWidthHeight: { w: 1, h: 1 } });
+        socket.emit("joinWhiteboard", { wid: ["a"], windowWidthHeight: { w: 1, h: 1 } });
+        socket.emit("joinWhiteboard", { windowWidthHeight: { w: 1, h: 1 } });
+        socket.wid = "ws-invalid-join-valid";
+        await flush(socket);
+
+        // only the valid join of flush() was answered
+        expect(receivedEvents(socket, "whiteboardConfig")).toHaveLength(1);
+        const joined = WhiteboardInfoBackendService.join.mock.calls
+            .filter(([clientId]) => clientId === socket.id)
+            .map(([, wid]) => wid);
+        expect(joined).toEqual(["ws-invalid-join-valid"]);
+    });
+
+    test("Stores a drawing in the joined whiteboard, whatever id the event names", async () => {
+        const own = "ws-own-board";
+        const other = "ws-other-board";
+        const socket = await joinWhiteboard(own);
+
+        socket.emit("drawToWhiteboard", { wid: other, t: "rect", d: [1, 2, 3, 4] });
+        socket.emit("drawToWhiteboard", { t: "line", d: [1, 2, 3, 4] });
+        await flush(socket);
+
+        expect((await loadWhiteboard(own)).map((event) => event.t)).toEqual(["rect", "line"]);
+        expect(await loadWhiteboard(other)).toEqual([]);
+    });
+
+    test("Clears only the joined whiteboard", async () => {
+        const own = "ws-clear-own";
+        const other = "ws-clear-other";
+        await draw({ wid: other, t: "rect", username: "anna" });
+        const socket = await joinWhiteboard(own);
+        socket.emit("drawToWhiteboard", { wid: own, t: "rect", d: [1, 2, 3, 4] });
+
+        socket.emit("drawToWhiteboard", { wid: other, t: "clear" });
+        socket.emit("drawToWhiteboard", { wid: "../escape", t: "clear" });
+        await flush(socket);
+
+        expect(await loadWhiteboard(other)).toHaveLength(1);
+        expect(await loadWhiteboard(own)).toEqual([]);
+        expect(await health()).toBe(200);
+    });
+
+    test("Undoes only in the joined whiteboard", async () => {
+        const own = "ws-undo-own";
+        const other = "ws-undo-other";
+        await draw({ wid: other, t: "rect", username: "anna", drawId: "1" });
+        const socket = await joinWhiteboard(own);
+
+        socket.emit("drawToWhiteboard", { wid: other, t: "undo", username: "anna" });
+        await flush(socket);
+
+        expect(await loadWhiteboard(other)).toHaveLength(1);
+    });
+});

@@ -15,8 +15,12 @@ describe("in memory", () => {
     const s_whiteboard = require("./s_whiteboard");
 
     beforeEach(() => {
-        // "clear" deletes the board file even without the file database
-        jest.spyOn(fs, "unlink").mockImplementation((file, callback) => callback(null));
+        jest.spyOn(fs, "unlink");
+    });
+
+    afterEach(() => {
+        // without the file database nothing is deleted, not even for "clear"
+        expect(fs.unlink).not.toHaveBeenCalled();
     });
 
     function draw(wid, username, drawId, extra = {}) {

@@ -66,6 +66,11 @@ function startBackendServer(port) {
         let query = escapeAllContentStrings(req["query"]);
         const wid = query["wid"];
         const at = query["at"]; //accesstoken
+        if (!isValidWid(wid)) {
+            res.status(400); //Bad Request
+            res.end();
+            return;
+        }
         if (accessToken === "" || accessToken == at) {
             const widForData = ReadOnlyBackendService.isReadOnly(wid)
                 ? ReadOnlyBackendService.getIdFromReadOnlyId(wid)
@@ -98,6 +103,11 @@ function startBackendServer(port) {
         let query = escapeAllContentStrings(req["query"]);
         const wid = query["wid"];
         const at = query["at"]; //accesstoken
+        if (!isValidWid(wid)) {
+            res.status(400); //Bad Request
+            res.end();
+            return;
+        }
         if (accessToken === "" || accessToken == at) {
             res.send(ReadOnlyBackendService.getReadOnlyId(wid));
             res.end();
@@ -162,7 +172,7 @@ function startBackendServer(port) {
             if (accessToken === "" || accessToken == formData["fields"]["at"]) {
                 progressUploadFormData(formData, function (err) {
                     if (err) {
-                        if (err == "401" || err == "403") {
+                        if (err == "400" || err == "401" || err == "403") {
                             answer(Number(err));
                         } else {
                             answer(500);
@@ -222,6 +232,11 @@ function startBackendServer(port) {
         }
         const wid = query["wid"];
         const at = query["at"]; //accesstoken
+        if (wid !== undefined && !isValidWid(wid)) {
+            res.status(400); //Bad Request
+            res.end();
+            return;
+        }
         if (!wid || ReadOnlyBackendService.isReadOnly(wid)) {
             res.status(401); //Unauthorized
             res.end();
@@ -247,6 +262,7 @@ function startBackendServer(port) {
         console.log("Progress new Form Data");
         const fields = escapeAllContentStrings(formData.fields);
         const wid = fields["wid"];
+        if (!isValidWid(wid)) return callback("400");
         // read-only viewers must not upload; answer instead of leaving the request open
         if (ReadOnlyBackendService.isReadOnly(wid)) return callback("401");
 
@@ -355,6 +371,8 @@ function startBackendServer(port) {
             if (!content) return;
 
             if (accessToken === "" || accessToken == content["at"]) {
+                // the whiteboard is the one this client joined, whatever the event claims
+                content["wid"] = whiteboardId;
                 const broadcastTo = (wid) =>
                     socket.compress(false).broadcast.to(wid).emit("drawToWhiteboard", content);
                 // broadcast to current whiteboard
@@ -370,7 +388,9 @@ function startBackendServer(port) {
 
         socket.on("joinWhiteboard", function (content) {
             content = escapeAllContentStrings(content);
+            if (!isObject(content)) return;
             if (accessToken === "" || accessToken == content["at"]) {
+                if (!isValidWid(content["wid"])) return;
                 whiteboardId = content["wid"];
 
                 socket.emit("whiteboardConfig", {
@@ -393,6 +413,7 @@ function startBackendServer(port) {
 
         socket.on("updateScreenResolution", function (content) {
             content = escapeAllContentStrings(content);
+            if (!isObject(content)) return;
             if (accessToken === "" || accessToken == content["at"]) {
                 const screenResolution = content["windowWidthHeight"];
                 WhiteboardInfoBackendService.setScreenResolution(
@@ -405,12 +426,25 @@ function startBackendServer(port) {
 
         socket.on("toggleToolbar", function (content) {
             content = escapeAllContentStrings(content);
+            if (!isObject(content)) return;
             if (accessToken === "" || accessToken == content["at"]) {
                 const value = content["value"];
                 socket.broadcast.emit("toggleToolbar", value);
             }
         });
     });
+
+    // Clients send whatever they like: only objects are events. An exception in a socket
+    // handler is caught by nobody and stops the server.
+    function isObject(content) {
+        return content !== null && typeof content === "object";
+    }
+
+    // A whiteboard id as the frontend builds it (see main.js). The id becomes a room, a folder
+    // and a file name, so anything else is rejected.
+    function isValidWid(wid) {
+        return typeof wid === "string" && /^[a-zA-Z0-9-]{1,200}$/.test(wid);
+    }
 
     //Prevent cross site scripting (xss)
     function escapeAllContentStrings(content, cnt) {

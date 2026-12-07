@@ -1367,6 +1367,30 @@ describe("color pickers", () => {
         });
     });
 
+    test("Adds a confirmed text background to the palette and reopens the picker with it", () => {
+        open();
+        const backgroundPicker = mockPickers[1];
+
+        backgroundPicker.options.onDone({ rgbaString: "rgba(4, 5, 6, 1)" });
+
+        expect(savedColors()).toEqual([...DEFAULT_COLORS, "rgba(4, 5, 6, 1)"]);
+        expect(backgroundPicker.destroy).toHaveBeenCalledTimes(1);
+        expect(mockPickers).toHaveLength(3);
+        expect(mockPickers[2].options).toMatchObject({
+            parent: document.getElementById("textboxBackgroundColorPicker"),
+            color: "rgba(4, 5, 6, 1)",
+        });
+    });
+
+    test("Does not add a text background twice", () => {
+        open();
+
+        mockPickers[1].options.onDone({ rgbaString: "rgba(255, 0, 0, 1)" });
+
+        expect(savedColors()).toEqual(DEFAULT_COLORS);
+        expect(mockPickers).toHaveLength(3);
+    });
+
     test("Does not add a color twice", () => {
         open();
 
@@ -1398,6 +1422,36 @@ describe("color pickers", () => {
 
         expect(wrapper.find(".picker_splotch")).toHaveLength(6);
         expect(savedColors()).toEqual(DEFAULT_COLORS.filter((color, index) => index !== 1));
+    });
+
+    test("Removes exactly the clicked colors when several are removed in a row", () => {
+        open();
+        const wrapper = openPicker(mockPickers[0]);
+
+        wrapper.find(".picker_splotch").first().find(".removeColor").click();
+        wrapper.find(".picker_splotch").last().find(".removeColor").click();
+        wrapper.find(".picker_splotch").eq(1).find(".removeColor").click();
+
+        expect(wrapper.find(".picker_splotch")).toHaveLength(4);
+        expect(savedColors()).toEqual([
+            "rgba(255, 255, 255, 1)",
+            "rgba(0, 255, 0, 1)",
+            "rgba(0, 0, 255, 1)",
+            "rgba(255, 255, 0, 1)",
+        ]);
+    });
+
+    test("Keeps a color the other picker added while a color is removed", () => {
+        open();
+        const wrapper = openPicker(mockPickers[0]);
+        mockPickers[1].options.onDone({ rgbaString: "rgba(4, 5, 6, 1)" });
+
+        wrapper.find(".picker_splotch").eq(1).find(".removeColor").click();
+
+        expect(savedColors()).toEqual([
+            ...DEFAULT_COLORS.filter((color, index) => index !== 1),
+            "rgba(4, 5, 6, 1)",
+        ]);
     });
 
     test("Opens the popup to the left if it would leave the window on the right", () => {

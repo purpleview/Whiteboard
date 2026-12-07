@@ -911,7 +911,8 @@ function initWhiteboard() {
             const palette = JSON.parse(localStorage.getItem("savedColors"));
             if ($(".picker_splotch", this._domPalette).length === 0) {
                 for (let i = 0; i < palette.length; i++) {
-                    let palette_Color_obj = new this.color.constructor(palette[i]);
+                    const savedColor = palette[i];
+                    let palette_Color_obj = new this.color.constructor(savedColor);
                     let splotch_div = $(
                         '<div style="position:relative;"><span position="' +
                             i +
@@ -928,8 +929,12 @@ function initWhiteboard() {
                     splotch_div.find(".removeColor").on("click", function (e) {
                         e.preventDefault();
                         $(this).parent("div").remove();
-                        palette.splice(i, 1);
-                        localStorage.setItem("savedColors", JSON.stringify(palette));
+                        // by its value: the positions change with every removed color, and
+                        // the list may have got new colors since this palette was built
+                        const remainingColors = JSON.parse(
+                            localStorage.getItem("savedColors")
+                        ).filter((color) => color !== savedColor);
+                        localStorage.setItem("savedColors", JSON.stringify(remainingColors));
                     });
                     this._domPalette.append(splotch_div);
                 }
@@ -1001,11 +1006,11 @@ function initWhiteboard() {
                 },
                 onDone: function (bgcolor) {
                     let palette = JSON.parse(localStorage.getItem("savedColors"));
-                    if (!palette.includes(color.rgbaString)) {
-                        palette.push(color.rgbaString);
+                    if (!palette.includes(bgcolor.rgbaString)) {
+                        palette.push(bgcolor.rgbaString);
                         localStorage.setItem("savedColors", JSON.stringify(palette));
                     }
-                    intBgColorPicker(color.rgbaString);
+                    intBgColorPicker(bgcolor.rgbaString);
                 },
                 onOpen: colorPickerOnOpen,
                 template: colorPickerTemplate,

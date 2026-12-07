@@ -239,6 +239,21 @@ describe("line", () => {
         }
     );
 
+    test("Draws a line with a finger, whose release carries no position", () => {
+        const touch = (type, touches) => {
+            jest.advanceTimersByTime(100);
+            $(whiteboard.mouseOverlay).trigger($.Event(type, { touches }));
+            runAnimationFrames();
+        };
+
+        touch("touchstart", [{ clientX: 100, clientY: 100 }]);
+        touch("touchmove", [{ clientX: 150, clientY: 120 }]);
+        touch("touchend", []);
+
+        expect(page.sentOf("line").map((event) => round(event.d))).toEqual([[150, 120, 100, 100]]);
+        expect(whiteboard.drawId).toBe(1);
+    });
+
     test("Shows a dashed preview from the start point to the mouse", () => {
         page.mouse("mousedown", 100, 100);
         expect(preview("line")).toMatchObject({ x1: 100, y1: 100, x2: 100, y2: 100 });

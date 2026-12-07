@@ -36,7 +36,7 @@ function isConfigValid(config, warn = true) {
             (item) => item.fromUserCount === 0
         );
     } catch (e) {
-        if (!e instanceof TypeError) {
+        if (!(e instanceof TypeError)) {
             throw e;
         }
     }

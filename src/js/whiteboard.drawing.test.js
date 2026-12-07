@@ -223,6 +223,22 @@ describe("line", () => {
         whiteboard.setStrokeThickness(3);
     });
 
+    test.each(["line", "rect", "circle"])(
+        "Draws no %s when the button is released without having been pressed on the board",
+        (tool) => {
+            whiteboard.setTool(tool);
+            page.drag([100, 100], [150, 150]);
+            page.sent.length = 0;
+            ctx.stroke.mockClear();
+
+            page.mouse("mouseup", 300, 300);
+
+            expect(page.sentDrawings()).toEqual([]);
+            expect(ctx.stroke).not.toHaveBeenCalled();
+            expect(whiteboard.drawId).toBe(1);
+        }
+    );
+
     test("Shows a dashed preview from the start point to the mouse", () => {
         page.mouse("mousedown", 100, 100);
         expect(preview("line")).toMatchObject({ x1: 100, y1: 100, x2: 100, y2: 100 });
@@ -732,6 +748,45 @@ describe("mouse leaving the board", () => {
         expect(whiteboard.svgContainer.children()).toHaveLength(0);
         expect(whiteboard.drawFlag).toBe(false);
         expect(page.sent).toEqual([expect.objectContaining({ t: "cursor", event: "out" })]);
+    });
+
+    test.each(["line", "rect", "circle", "pen", "eraser", "recSelect"])(
+        "Draws nothing with the tool %s when the button is released after coming back",
+        (tool) => {
+            open();
+            whiteboard.setTool(tool);
+            page.mouse("mousedown", 100, 100);
+            page.mouse("mousemove", 150, 150);
+            page.mouse("mouseout", 150, 150);
+            page.mouse("mouseover", 160, 160);
+            const drawn = page.sentDrawings().length;
+            ctx.stroke.mockClear();
+
+            page.mouse("mouseup", 200, 200);
+
+            expect(page.sentDrawings()).toHaveLength(drawn);
+            expect(ctx.stroke).not.toHaveBeenCalled();
+            expect(whiteboard.mouseOverlay.find(".dragMe")).toHaveLength(0);
+        }
+    );
+
+    test("Counts what was drawn before the mouse left as a step of its own", () => {
+        open();
+        whiteboard.setTool("pen");
+        page.mouse("mousedown", 100, 100);
+        page.mouse("mousemove", 120, 100);
+        page.mouse("mousemove", 140, 100);
+        page.mouse("mousemove", 160, 100);
+        page.mouse("mouseout", 160, 100);
+        page.mouse("mouseover", 160, 100);
+        const before = page.sentOf("pen").length;
+
+        page.drag([300, 300], [340, 300]);
+
+        const ids = page.sentOf("pen").map((event) => event.drawId);
+        expect(before).toBeGreaterThan(0);
+        expect(new Set(ids.slice(0, before))).toEqual(new Set([0]));
+        expect(new Set(ids.slice(before))).toEqual(new Set([1]));
     });
 
     test("Is ignored while an area is lifted", () => {

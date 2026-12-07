@@ -44,6 +44,16 @@ describe("getSubDir", () => {
         expect(getSubDir()).toBe("/apps/whiteboard");
     });
 
+    test.each([
+        ["the query", "/apps/whiteboard/?whiteboardid=abc&title=a/b", "/apps/whiteboard"],
+        ["the query of a page at the server root", "/?title=a/b", ""],
+        ["the fragment", "/apps/whiteboard/#a/b", "/apps/whiteboard"],
+    ])("Ignores a slash in %s", (description, address, subDir) => {
+        window.history.replaceState({}, "", address);
+
+        expect(getSubDir()).toBe(subDir);
+    });
+
     test("Leaves out the file name of the page", () => {
         window.history.replaceState({}, "", "/whiteboard/index.html");
 

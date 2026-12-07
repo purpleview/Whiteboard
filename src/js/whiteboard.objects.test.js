@@ -5,7 +5,7 @@
 jest.mock("@fortawesome/fontawesome-svg-core", () => ({ dom: { i2svg: jest.fn() } }));
 jest.mock("html2canvas", () => jest.fn());
 
-import { $, cleanupDom, runAnimationFrames, setElementRect } from "../../test/dom";
+import { $, cleanupDom, runAnimationFrames, serverConfig, setElementRect } from "../../test/dom";
 import { openWhiteboard, round, START_TIME, USERNAME } from "../../test/whiteboardHarness";
 
 let page;
@@ -256,11 +256,21 @@ describe("font size and colors of the active textbox", () => {
         whiteboard.setStrokeThickness(7);
 
         expect(page.sentOf("setTextboxFontSize").map((event) => event.d)).toEqual([
-            [second.attr("id"), 7],
+            [second.attr("id"), 3.5],
         ]);
-        expect(content(second).fontSize).toBe("7em");
+        // half the thickness, as for a new textbox
+        expect(content(second).fontSize).toBe("3.5em");
         expect(content(first).fontSize).toBe("2em");
         expect(whiteboard.thickness).toBe(7);
+    });
+
+    test("Keeps the font size of a new textbox when the slider is set to its thickness again", () => {
+        whiteboard.setStrokeThickness(4);
+
+        expect(content(second).fontSize).toBe("2em");
+        expect(page.sentOf("setTextboxFontSize").map((event) => event.d)).toEqual([
+            [second.attr("id"), 2],
+        ]);
     });
 
     test("A click on a textbox makes it the one that is changed", () => {
@@ -296,7 +306,7 @@ describe("font size and colors of the active textbox", () => {
         whiteboard.setTextBackgroundColor("green");
 
         expect(page.sent.map((event) => [event.t, event.d])).toEqual([
-            ["setTextboxFontSize", [note.attr("id"), 9]],
+            ["setTextboxFontSize", [note.attr("id"), 4.5]],
             ["setTextboxFontColor", [note.attr("id"), "blue"]],
             ["setTextboxBackgroundColor", [note.attr("id"), "green"]],
         ]);
@@ -605,6 +615,22 @@ describe("placing an image", () => {
         expect(placement().find("img").attr("src")).toBe("/uploads/a.png");
         expect(buttonLabels()).toEqual(["Draw to canvas", "Add to background", "X"]);
         expect(page.sentDrawings()).toEqual([]);
+    });
+
+    test("Puts the configured image address in front of the path of an uploaded image", () => {
+        page.ConfigService.initFromServer(serverConfig({ imageURL: "https://images.example" }));
+
+        whiteboard.addImgToCanvasByUrl("en", "/uploads/a.png");
+
+        expect(placement().find("img").attr("src")).toBe("https://images.example/uploads/a.png");
+    });
+
+    test("Leaves other image addresses alone when an image address is configured", () => {
+        page.ConfigService.initFromServer(serverConfig({ imageURL: "https://images.example" }));
+
+        whiteboard.addImgToCanvasByUrl("en", "https://other.example/uploads/a.png");
+
+        expect(placement().find("img").attr("src")).toBe("https://other.example/uploads/a.png");
     });
 
     test("Labels the choices in German", () => {

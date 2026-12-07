@@ -45,6 +45,23 @@ describe("in memory", () => {
         expect(s_whiteboard.loadStoredData(wid)).toEqual([]);
     });
 
+    test.each([
+        "addTextBox",
+        "removeTextbox",
+        "setTextboxPosition",
+        "setTextboxFontSize",
+        "setTextboxFontColor",
+        "setTextboxBackgroundColor",
+    ])("Stores the textbox event %s", (tool) => {
+        const wid = "mem-textbox-" + tool;
+
+        s_whiteboard.handleEventsAndData({ t: tool, wid, username: "anna", d: ["tb1", "value"] });
+
+        expect(s_whiteboard.loadStoredData(wid)).toEqual([
+            { t: tool, username: "anna", d: ["tb1", "value"] },
+        ]);
+    });
+
     test("Keeps only the latest text of a textbox", () => {
         const wid = "mem-text";
         const setText = (id, text) =>
@@ -188,6 +205,18 @@ describe("in memory", () => {
 
         expect(s_whiteboard.loadStoredData("mem-copy-target")).toHaveLength(1);
         expect(s_whiteboard.loadStoredData("mem-copy-source")).toHaveLength(2);
+    });
+
+    test("copyStoredData keeps a target board that already has content", () => {
+        draw("mem-copy-full-source", "anna", 1);
+        draw("mem-copy-full-source", "anna", 2);
+        draw("mem-copy-full-target", "ben", 7);
+
+        s_whiteboard.copyStoredData("mem-copy-full-source", "mem-copy-full-target");
+
+        expect(s_whiteboard.loadStoredData("mem-copy-full-target")).toEqual([
+            expect.objectContaining({ username: "ben", drawId: 7 }),
+        ]);
     });
 
     test("copyStoredData copies nothing from an empty board", () => {

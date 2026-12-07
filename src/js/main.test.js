@@ -949,6 +949,35 @@ describe("inserting an image", () => {
         );
     });
 
+    test("Uploads below the sub directory when the address carries a slash after it", () => {
+        open("/wb/?whiteboardid=board1&title=Anliegen%2FBeratung#a/b");
+
+        chooseFile("photo.jpg");
+        finishReading(IMAGE_DATA);
+        uploads()[0].success("done");
+
+        expect(mockIo).toHaveBeenCalledWith("", { path: "/wb/ws-api" });
+        expect(uploads()[0].url).toBe("http://localhost/wb/api/upload");
+        expect(mockWhiteboard.addImgToCanvasByUrl).toHaveBeenCalledWith(
+            "de",
+            `http://localhost/wb/uploads/read-only-id/read-only-id_${NOW}.png`
+        );
+    });
+
+    test("Hands over the path of an uploaded image when an image address is configured", () => {
+        open("/wb/?whiteboardid=board1", { imageURL: "https://images.example" });
+
+        chooseFile("photo.jpg");
+        finishReading(IMAGE_DATA);
+        uploads()[0].success("done");
+
+        // the whiteboard puts the configured address in front of it
+        expect(mockWhiteboard.addImgToCanvasByUrl).toHaveBeenCalledWith(
+            "de",
+            `/uploads/read-only-id/read-only-id_${NOW}.png`
+        );
+    });
+
     test("Reports a failed upload", () => {
         open();
         chooseFile("photo.jpg");

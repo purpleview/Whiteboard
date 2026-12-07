@@ -16,12 +16,7 @@ export function getCurrentTimeMs() {
 }
 
 export function getSubDir() {
-    const url = document.URL.substr(0, document.URL.lastIndexOf("/"));
-    const urlSplit = url.split("/");
-    let subdir = "";
-    for (let i = 3; i < urlSplit.length; i++) {
-        subdir = subdir + "/" + urlSplit[i];
-    }
-
-    return subdir;
+    // only the path: a query or a fragment may contain slashes as well
+    const path = window.location.pathname;
+    return path.substring(0, path.lastIndexOf("/"));
 }

@@ -408,6 +408,12 @@ describe("cursors of other users", () => {
         expect(badges().text()).toBe(DISPLAY_NAME);
     });
 
+    test("Puts a new badge above the cursor", () => {
+        page.remote({ t: "cursor", event: "move", d: [100, 200], username: USERNAME });
+
+        expect(badges()[0].style).toMatchObject({ left: "100px", top: "185px" });
+    });
+
     test("Moves the badge with the cursor", () => {
         page.remote({ t: "cursor", event: "move", d: [100, 200], username: USERNAME });
 

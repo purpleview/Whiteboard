@@ -107,6 +107,7 @@ module.exports = {
                 "setTextboxPosition",
                 "setTextboxFontSize",
                 "setTextboxFontColor",
+                "setTextboxBackgroundColor",
             ].includes(tool)
         ) {
             let savedBoard = this.loadStoredData(wid);
@@ -183,7 +184,7 @@ module.exports = {
     },
     copyStoredData: function (sourceWid, targetWid) {
         const sourceData = this.loadStoredData(sourceWid);
-        if (sourceData.length === 0 || this.loadStoredData(targetWid).lenght > 0) {
+        if (sourceData.length === 0 || this.loadStoredData(targetWid).length > 0) {
             return;
         }
         savedBoards[targetWid] = sourceData.slice();

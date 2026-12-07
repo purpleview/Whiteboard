@@ -1087,7 +1087,7 @@ function initWhiteboard() {
         const date = +new Date();
         $.ajax({
             type: "POST",
-            url: document.URL.substr(0, document.URL.lastIndexOf("/")) + "/api/upload",
+            url: window.location.origin + subdir + "/api/upload",
             data: {
                 imagedata: base64data,
                 wid: whiteboardId,
@@ -1095,9 +1095,10 @@ function initWhiteboard() {
                 at: accessToken,
             },
             success: function (msg) {
-                const { correspondingReadOnlyWid } = ConfigService;
+                const { correspondingReadOnlyWid, imageURL } = ConfigService;
                 const filename = `${correspondingReadOnlyWid}_${date}.png`;
-                const rootUrl = document.URL.substr(0, document.URL.lastIndexOf("/"));
+                // the whiteboard puts a configured image address in front of the path
+                const rootUrl = imageURL ? "" : window.location.origin + subdir;
                 whiteboard.addImgToCanvasByUrl(
                     lang,
                     `${rootUrl}/uploads/${correspondingReadOnlyWid}/${filename}`
@@ -1114,7 +1115,7 @@ function initWhiteboard() {
         var date = +new Date();
         $.ajax({
             type: "POST",
-            url: document.URL.substr(0, document.URL.lastIndexOf("/")) + "/api/upload",
+            url: window.location.origin + subdir + "/api/upload",
             data: {
                 imagedata: base64data,
                 wid: whiteboardId,

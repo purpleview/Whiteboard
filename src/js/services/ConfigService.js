@@ -58,6 +58,15 @@ class ConfigService {
     }
 
     /**
+     * Address put in front of the path of an uploaded image, empty to use the path as it is
+     * @type {string}
+     */
+    #imageURL = "";
+    get imageURL() {
+        return this.#imageURL;
+    }
+
+    /**
      * @type {boolean}
      */
     #drawBackgroundGrid = false;
@@ -102,6 +111,7 @@ class ConfigService {
             onWhiteboardLoad,
             showSmallestScreenIndicator,
             imageDownloadFormat,
+            imageURL,
             drawBackgroundGrid,
             backgroundGridImage,
             performance,
@@ -110,6 +120,7 @@ class ConfigService {
         this.#onWhiteboardLoad = onWhiteboardLoad;
         this.#showSmallestScreenIndicator = showSmallestScreenIndicator;
         this.#imageDownloadFormat = imageDownloadFormat;
+        this.#imageURL = imageURL || "";
         this.#drawBackgroundGrid = drawBackgroundGrid;
         this.#backgroundGridImage = backgroundGridImage;
         this.#refreshInfoInterval = 1000 / performance.refreshInfoFreq;

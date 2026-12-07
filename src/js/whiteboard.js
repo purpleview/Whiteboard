@@ -299,6 +299,8 @@ const whiteboard = {
                 return;
             }
             if (ReadOnlyService.readOnlyActive) return;
+            // nothing to finish: the button went down elsewhere, or the mouse left in between
+            if (!_this.drawFlag) return;
             _this.drawFlag = false;
             _this.ctx.globalCompositeOperation = _this.oldGCO;
 
@@ -696,6 +698,10 @@ const whiteboard = {
         if (_this.imgDragActive) {
             return;
         }
+        if (_this.drawFlag) {
+            // what is drawn so far stays and is a step of its own, as after a mouseup
+            _this.drawId++;
+        }
         _this.drawFlag = false;
         _this.mouseover = false;
         _this.ctx.globalCompositeOperation = _this.oldGCO;
@@ -903,11 +909,13 @@ const whiteboard = {
         _this.thickness = thickness;
 
         if ((_this.tool == "text" || this.tool === "stickynote") && _this.latestActiveTextBoxId) {
+            // the same size a new text box gets for this thickness
+            const fontsize = thickness * 0.5;
             _this.sendFunction({
                 t: "setTextboxFontSize",
-                d: [_this.latestActiveTextBoxId, thickness],
+                d: [_this.latestActiveTextBoxId, fontsize],
             });
-            _this.setTextboxFontSize(_this.latestActiveTextBoxId, thickness);
+            _this.setTextboxFontSize(_this.latestActiveTextBoxId, fontsize);
         }
     },
     imgWithSrc(url) {
@@ -1482,7 +1490,7 @@ const whiteboard = {
                         );
                         newBadge.addClass(username).css({
                             left: data[0] + _this.viewCoords.x + "px",
-                            top: data[1] + _this.viewCoords.y - 151 + "px",
+                            top: data[1] + _this.viewCoords.y - 15 + "px",
                         });
                         // the name is whatever its owner typed: show it as text, never as markup
                         newBadge.append(document.createTextNode(decodeUsername(username)));

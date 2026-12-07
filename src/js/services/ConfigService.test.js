@@ -20,6 +20,7 @@ test("Is read-only and shows no info until the server sent the config", () => {
     expect(ConfigService.displayInfoOnWhiteboardLoad).toBe(false);
     expect(ConfigService.correspondingReadOnlyWid).toBe("");
     expect(ConfigService.imageDownloadFormat).toBe("png");
+    expect(ConfigService.imageURL).toBe("");
     expect(ConfigService.backgroundGridImage).toBe("bg_grid.png");
     expect(ConfigService.drawBackgroundGrid).toBe(false);
     expect(ConfigService.showSmallestScreenIndicator).toBe(true);
@@ -33,6 +34,7 @@ test("Takes the settings from the config of the server", () => {
             onWhiteboardLoad: { setReadOnly: true, displayInfo: true },
             showSmallestScreenIndicator: false,
             imageDownloadFormat: "jpeg",
+            imageURL: "https://images.example",
             drawBackgroundGrid: true,
             backgroundGridImage: "bg_dots.png",
         },
@@ -46,6 +48,7 @@ test("Takes the settings from the config of the server", () => {
     expect(ConfigService.displayInfoOnWhiteboardLoad).toBe(true);
     expect(ConfigService.showSmallestScreenIndicator).toBe(false);
     expect(ConfigService.imageDownloadFormat).toBe("jpeg");
+    expect(ConfigService.imageURL).toBe("https://images.example");
     expect(ConfigService.drawBackgroundGrid).toBe(true);
     expect(ConfigService.backgroundGridImage).toBe("bg_dots.png");
     expect(ConfigService.correspondingReadOnlyWid).toBe("ro-123");

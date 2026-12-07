@@ -87,6 +87,24 @@ describe("isConfigValid", () => {
         expect(console.warn.mock.calls[0][0]).toContain("must have fromUserCount set to 0");
     });
 
+    test("Counts a config without the throttling settings as invalid", () => {
+        const config = getDefaultConfig();
+        delete config.frontend.performance;
+
+        expect(isConfigValid(config, false)).toBe(false);
+    });
+
+    test("Passes on an error that is not caused by missing settings", () => {
+        const config = getDefaultConfig();
+        config.frontend.performance.pointerEventsThrottling = {
+            some() {
+                throw new RangeError("unexpected");
+            },
+        };
+
+        expect(() => isConfigValid(config, false)).toThrow(RangeError);
+    });
+
     test("Logs nothing for an invalid config when warnings are off", () => {
         expect(isConfigValid({}, false)).toBe(false);
 

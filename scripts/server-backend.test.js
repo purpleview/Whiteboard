@@ -276,6 +276,85 @@ describe("POST /api/upload", () => {
         }
     });
 
+    describe("as a multipart form", () => {
+        function uploadMultipart(fields, files = {}) {
+            const form = new FormData();
+            Object.entries(fields).forEach(([name, value]) => form.append(name, value));
+            Object.entries(files).forEach(([name, content]) =>
+                form.append(name, new Blob([content], { type: "text/plain" }), name + ".txt")
+            );
+            return fetch(`${baseUrl}/api/upload`, {
+                method: "POST",
+                body: form,
+                signal: AbortSignal.timeout(2000),
+            });
+        }
+
+        test("Saves the image of the field imagedata", async () => {
+            const wid = "upload-multipart";
+            const readOnlyWid = ReadOnlyBackendService.getReadOnlyId(wid);
+
+            try {
+                const res = await uploadMultipart({ wid, date: "7", imagedata: PNG_BASE64 });
+
+                expect(res.status).toBe(200);
+                const file = path.join(uploadDir(wid), `${readOnlyWid}_7.png`);
+                expect(fs.readFileSync(file).toString("base64")).toBe(PNG_BASE64);
+            } finally {
+                fs.rmSync(uploadDir(wid), { recursive: true, force: true });
+            }
+        });
+
+        // EN-3888: the form ended twice, the second answer stopped the server
+        test("Answers once and keeps running when the form has file parts", async () => {
+            const wid = "upload-multipart-file";
+            const writeFile = jest.spyOn(require("fs-extra"), "writeFile");
+
+            try {
+                const res = await uploadMultipart(
+                    { wid, date: "8", imagedata: PNG_BASE64 },
+                    { first: "one", second: "two" }
+                );
+                expect(res.status).toBe(200);
+                expect(await res.text()).toBe("done");
+
+                // the server got time for a second answer, which would have stopped it
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                expect((await fetch(`${baseUrl}/api/health`)).status).toBe(200);
+                expect(writeFile).toHaveBeenCalledTimes(1);
+            } finally {
+                writeFile.mockRestore();
+                fs.rmSync(uploadDir(wid), { recursive: true, force: true });
+            }
+        });
+
+        test("Does not store file parts in the temp folder", async () => {
+            const wid = "upload-multipart-temp";
+            // formidable writes an uploaded file with "new fs.WriteStream(path)"
+            const writeStream = jest.spyOn(fs, "WriteStream", "get");
+
+            try {
+                await uploadMultipart({ wid, imagedata: PNG_BASE64 }, { first: "one" });
+
+                expect(writeStream).not.toHaveBeenCalled();
+            } finally {
+                writeStream.mockRestore();
+                fs.rmSync(uploadDir(wid), { recursive: true, force: true });
+            }
+        });
+
+        test("Answers 400 for a form that cannot be parsed", async () => {
+            const res = await fetch(`${baseUrl}/api/upload`, {
+                method: "POST",
+                headers: { "Content-Type": "multipart/form-data" },
+                body: "no boundary",
+                signal: AbortSignal.timeout(2000),
+            });
+
+            expect(res.status).toBe(400);
+        });
+    });
+
     test("Names the file after the current time without a date", async () => {
         const wid = "upload-no-date";
         const before = Date.now();

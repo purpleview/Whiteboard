@@ -126,13 +126,27 @@ function startBackendServer(port) {
         //File upload
         var form = new formidable.IncomingForm(); //Receive form
         var formData = {
-            files: {},
             fields: {},
         };
 
-        form.on("file", function (name, file) {
-            formData["files"][file.name] = file;
-        });
+        // Every request gets exactly one answer, whatever the form parser reports afterwards
+        var answered = false;
+        function answer(status, body) {
+            if (answered) return;
+            answered = true;
+            res.status(status);
+            if (body) {
+                res.send(body);
+            } else {
+                res.end();
+            }
+        }
+
+        // The image arrives as the field "imagedata". File parts are not used: skipping them
+        // keeps them out of the temp folder, where nothing would ever remove them.
+        form.onPart = function (part) {
+            if (!part.mimetype) form._handlePart(part);
+        };
 
         form.on("field", function (name, value) {
             formData["fields"][name] = value;
@@ -140,25 +154,25 @@ function startBackendServer(port) {
 
         form.on("error", function (err) {
             console.log("File uplaod Error!");
+            answer(400); //Bad Request
         });
 
-        form.on("end", function () {
+        // formidable can emit "end" more than once for a form with file parts
+        form.once("end", function () {
             if (accessToken === "" || accessToken == formData["fields"]["at"]) {
                 progressUploadFormData(formData, function (err) {
                     if (err) {
                         if (err == "401" || err == "403") {
-                            res.status(Number(err));
+                            answer(Number(err));
                         } else {
-                            res.status(500);
+                            answer(500);
                         }
-                        res.end();
                     } else {
-                        res.send("done");
+                        answer(200, "done");
                     }
                 });
             } else {
-                res.status(401); //Unauthorized
-                res.end();
+                answer(401); //Unauthorized
             }
             //End file upload
         });

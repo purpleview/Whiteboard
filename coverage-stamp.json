@@ -1,15 +1,15 @@
 {
   "repo": "Whiteboard",
-  "commit": "fd4542620ab38a7516a8ae8623c2e1b6c5977fb2",
-  "commitDate": "2026-10-30T15:48:09+01:00",
-  "generated": "2026-10-30T15:43:49.1837288+00:00",
+  "commit": "6eaa6652255b26e6818ffa11e30fe9a26221cd1c",
+  "commitDate": "2026-12-07T09:49:35Z",
+  "generated": "2026-12-07T09:51:41.9628848+00:00",
   "reports": [
     "coverage/cobertura-coverage.xml"
   ],
   "total": {
     "coverable": 2057,
-    "covered": 345,
-    "rate": 16.8
+    "covered": 1919,
+    "rate": 93.3
   },
   "unknownAge": {
     "coverable": 0,
@@ -18,118 +18,118 @@
   "byLanguage": {
     "js": {
       "coverable": 2057,
-      "covered": 345,
-      "rate": 16.8
+      "covered": 1919,
+      "rate": 93.3
     }
   },
   "byMonth": {
     "2018-02": {
       "coverable": 283,
-      "covered": 20
+      "covered": 259
     },
     "2018-03": {
       "coverable": 2,
-      "covered": 0
+      "covered": 2
     },
     "2019-01": {
       "coverable": 42,
-      "covered": 2
+      "covered": 42
     },
     "2019-02": {
       "coverable": 74,
-      "covered": 5
+      "covered": 74
     },
     "2019-03": {
       "coverable": 6,
-      "covered": 2
+      "covered": 6
     },
     "2019-04": {
       "coverable": 9,
-      "covered": 0
+      "covered": 7
     },
     "2019-05": {
       "coverable": 16,
-      "covered": 3
+      "covered": 16
     },
     "2019-06": {
       "coverable": 8,
-      "covered": 0
+      "covered": 6
     },
     "2019-07": {
       "coverable": 45,
-      "covered": 8
+      "covered": 23
     },
     "2019-08": {
       "coverable": 2,
-      "covered": 0
+      "covered": 2
     },
     "2020-02": {
       "coverable": 1,
-      "covered": 0
+      "covered": 1
     },
     "2020-03": {
       "coverable": 57,
-      "covered": 0
+      "covered": 57
     },
     "2020-04": {
       "coverable": 137,
-      "covered": 9
+      "covered": 135
     },
     "2020-05": {
       "coverable": 856,
-      "covered": 182
+      "covered": 816
     },
     "2020-06": {
       "coverable": 44,
-      "covered": 0
+      "covered": 26
     },
     "2020-07": {
       "coverable": 2,
-      "covered": 0
+      "covered": 2
     },
     "2020-11": {
       "coverable": 1,
-      "covered": 0
+      "covered": 1
     },
     "2020-12": {
       "coverable": 1,
-      "covered": 0
+      "covered": 1
     },
     "2021-02": {
       "coverable": 17,
-      "covered": 0
+      "covered": 15
     },
     "2021-03": {
       "coverable": 45,
-      "covered": 20
+      "covered": 45
     },
     "2021-05": {
       "coverable": 45,
-      "covered": 12
+      "covered": 44
     },
     "2021-06": {
       "coverable": 13,
-      "covered": 10
+      "covered": 13
     },
     "2021-07": {
       "coverable": 20,
-      "covered": 14
+      "covered": 20
     },
     "2021-08": {
       "coverable": 40,
-      "covered": 14
+      "covered": 24
     },
     "2021-09": {
       "coverable": 2,
-      "covered": 0
+      "covered": 2
     },
     "2021-11": {
       "coverable": 4,
-      "covered": 0
+      "covered": 4
     },
     "2021-12": {
       "coverable": 36,
-      "covered": 0
+      "covered": 30
     },
     "2022-01": {
       "coverable": 1,
@@ -141,92 +141,92 @@
     },
     "2022-05": {
       "coverable": 11,
-      "covered": 0
+      "covered": 11
     },
     "2022-06": {
       "coverable": 54,
-      "covered": 0
+      "covered": 54
     },
     "2022-07": {
       "coverable": 7,
-      "covered": 0
+      "covered": 7
     },
     "2022-10": {
       "coverable": 11,
-      "covered": 0
+      "covered": 11
     },
     "2022-11": {
       "coverable": 3,
-      "covered": 0
+      "covered": 3
     },
     "2022-12": {
       "coverable": 17,
-      "covered": 1
+      "covered": 17
     },
     "2023-03": {
       "coverable": 40,
-      "covered": 5
+      "covered": 37
     },
     "2023-04": {
       "coverable": 24,
-      "covered": 0
+      "covered": 24
     },
     "2023-05": {
       "coverable": 1,
-      "covered": 0
+      "covered": 1
     },
     "2024-10": {
       "coverable": 2,
-      "covered": 0
+      "covered": 2
     },
     "2025-09": {
       "coverable": 5,
-      "covered": 0
+      "covered": 5
     },
     "2025-11": {
       "coverable": 37,
-      "covered": 2
+      "covered": 37
     },
     "2026-10": {
       "coverable": 35,
-      "covered": 34
+      "covered": 35
     }
   },
   "byCutoff": {
-    "2026-07-30": {
+    "2026-09-07": {
       "newer": {
         "coverable": 35,
-        "covered": 34,
-        "rate": 97.1
+        "covered": 35,
+        "rate": 100.0
       },
       "older": {
         "coverable": 2022,
-        "covered": 311,
-        "rate": 15.4
+        "covered": 1884,
+        "rate": 93.2
       }
     },
-    "2026-04-30": {
+    "2026-06-07": {
       "newer": {
         "coverable": 35,
-        "covered": 34,
-        "rate": 97.1
+        "covered": 35,
+        "rate": 100.0
       },
       "older": {
         "coverable": 2022,
-        "covered": 311,
-        "rate": 15.4
+        "covered": 1884,
+        "rate": 93.2
       }
     },
-    "2025-10-30": {
+    "2025-12-07": {
       "newer": {
-        "coverable": 72,
-        "covered": 36,
-        "rate": 50.0
+        "coverable": 35,
+        "covered": 35,
+        "rate": 100.0
       },
       "older": {
-        "coverable": 1985,
-        "covered": 309,
-        "rate": 15.6
+        "coverable": 2022,
+        "covered": 1884,
+        "rate": 93.2
       }
     }
   }

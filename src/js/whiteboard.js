@@ -93,6 +93,7 @@ const whiteboard = {
     undoBuffer: [],
     drawId: 0, //Used for undo/redo functions
     textBoxStep: null, //The kind of change and the text box of the own step that is still open
+    redrawCount: 0, //Counts the redraws of the board, to tell the latest from one still waiting
     imgDragActive: false,
     latestActiveTextBoxId: false, //The id of the latest clicked Textbox (for font and color change)
     pressedKeys: {},
@@ -1258,6 +1259,12 @@ const whiteboard = {
                 doneCallback();
             }
         };
+        // whoever waits for this image to draw what comes after it must not wait forever
+        img.onerror = function () {
+            if (doneCallback) {
+                doneCallback();
+            }
+        };
 
         img.src = this.imgWithSrc(url).attr("src"); // or here - but consistent
     },
@@ -1285,13 +1292,7 @@ const whiteboard = {
         if (_this.undoBuffer.length > 1000) {
             _this.undoBuffer.splice(0, _this.undoBuffer.length - 1000);
         }
-        _this.canvas.height = _this.canvas.height;
-        _this.imgContainer.empty();
-        // the text boxes are part of the drawing that is built again from the remaining events
-        _this.textContainer.empty();
-        _this.loadDataInSteps(_this.drawBuffer, false, function (stepData) {
-            //Nothing to do
-        });
+        _this.redrawFromBuffer();
     },
     redoWhiteboard: function (username) {
         //Not call this directly because you will get out of sync whith others...
@@ -1314,13 +1315,28 @@ const whiteboard = {
                 break;
             }
         }
+        _this.redrawFromBuffer();
+    },
+    /**
+     * Empty the board and build it again from the remembered events.
+     */
+    redrawFromBuffer() {
+        var _this = this;
         _this.canvas.height = _this.canvas.height;
         _this.imgContainer.empty();
-        // the text boxes are part of the drawing that is built again from the remaining events
+        // the text boxes are part of the drawing that is built again from the events
         _this.textContainer.empty();
-        _this.loadDataInSteps(_this.drawBuffer, false, function (stepData) {
-            //Nothing to do
-        });
+        // Drawing waits for every image on the canvas. A redraw that is still waiting when
+        // the next one starts must stop there, or both draw the events after that image.
+        const redraw = ++_this.redrawCount;
+        _this.loadDataInSteps(
+            _this.drawBuffer,
+            false,
+            function (stepData) {
+                //Nothing to do
+            },
+            () => redraw === _this.redrawCount
+        );
     },
     undoWhiteboardClick: function () {
         if (ReadOnlyService.readOnlyActive) return;
@@ -1689,13 +1705,14 @@ const whiteboard = {
             }
         });
     },
-    loadDataInSteps(content, isNewData, callAfterEveryStep) {
+    loadDataInSteps(content, isNewData, callAfterEveryStep, isStillWanted) {
         var _this = this;
 
         function lData(index) {
             for (var i = index; i < content.length; i++) {
                 if (content[i]["t"] === "addImgBG" && content[i]["draw"] == "1") {
                     _this.handleEventsAndData(content[i], isNewData, function () {
+                        if (isStillWanted && !isStillWanted()) return;
                         callAfterEveryStep(content[i], i);
                         lData(i + 1);
                     });

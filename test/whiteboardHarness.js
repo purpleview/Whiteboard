@@ -74,6 +74,12 @@ function openWhiteboard({ readOnly = false, settings = {}, common = {}, viewport
         runAnimationFrames();
     };
 
+    /** Let the images requested so far fail to load. */
+    page.failLoadingImages = () => {
+        pendingImages.splice(0).forEach((image) => image.onerror && image.onerror());
+        runAnimationFrames();
+    };
+
     /**
      * Trigger a mouse event on the layer that receives the drawing gestures.
      * 100 ms pass before the event, enough for the pointer throttling to let it through.

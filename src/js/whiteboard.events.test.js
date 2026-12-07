@@ -846,6 +846,68 @@ describe("undo and redo", () => {
         expect(ctx.rect).toHaveBeenCalledWith(1, 2, 2, 2);
     });
 
+    describe("with an image on the canvas, which every redraw waits for", () => {
+        const OTHER = Buffer.from("Ben").toString("base64");
+
+        beforeEach(() => {
+            open();
+            page.remote({
+                t: "addImgBG",
+                draw: "1",
+                url: "/uploads/a.png",
+                d: [30, 40, 5, 6, 0],
+                username: OTHER,
+                drawId: 0,
+            });
+            page.finishLoadingImages();
+            page.remote({ t: "addTextBox", d: ["red", "yellow", 2, 5, 6, "tx1", false] });
+            page.remote({
+                t: "line",
+                d: [1, 2, 3, 4],
+                c: "red",
+                th: 2,
+                username: OTHER,
+                drawId: 1,
+            });
+            page.remote({
+                t: "rect",
+                d: [1, 2, 3, 4],
+                c: "red",
+                th: 2,
+                username: OTHER,
+                drawId: 2,
+            });
+            ctx.stroke.mockClear();
+        });
+
+        test("Draws what comes after the image once when two redraws overlap", () => {
+            // the second undo arrives while the first redraw still waits for the image
+            page.remote({ t: "undo", username: OTHER });
+            page.remote({ t: "undo", username: OTHER });
+            page.finishLoadingImages();
+
+            expect(textBox("tx1")).toHaveLength(1);
+            expect(ctx.stroke).not.toHaveBeenCalled();
+
+            page.remote({ t: "redo", username: OTHER });
+            page.remote({ t: "redo", username: OTHER });
+            page.finishLoadingImages();
+
+            expect(textBox("tx1")).toHaveLength(1);
+            expect(ctx.stroke).toHaveBeenCalledTimes(2);
+        });
+
+        test("Draws what comes after an image that cannot be loaded", () => {
+            page.remote({ t: "undo", username: OTHER });
+            expect(textBox("tx1")).toHaveLength(0);
+
+            page.failLoadingImages();
+
+            expect(textBox("tx1")).toHaveLength(1);
+            expect(ctx.stroke).toHaveBeenCalledTimes(1);
+        });
+    });
+
     test("Redraws the background images after an undo", () => {
         open();
         page.remote({

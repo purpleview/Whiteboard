@@ -4,10 +4,12 @@ const config = require("./config/config");
 const { getSafeFilePath } = require("./utils");
 const FILE_DATABASE_FOLDER = "savedBoards";
 
-var savedBoards = {};
-var savedTimestamps = {};
-var savedUndos = {};
-var saveDelay = {};
+// The keys are whiteboard ids, which clients choose: without a prototype an id like
+// "constructor" is a key like any other and finds nothing that was not stored under it.
+var savedBoards = Object.create(null);
+var savedTimestamps = Object.create(null);
+var savedUndos = Object.create(null);
+var saveDelay = Object.create(null);
 
 if (config.backend.enableFileDatabase) {
     // make sure that folder with saved boards exists

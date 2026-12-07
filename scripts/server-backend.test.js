@@ -153,17 +153,21 @@ describe("GET /api/drawToWhiteboard", () => {
         const viewer = await joinWhiteboard(ReadOnlyBackendService.getReadOnlyId(wid));
         const stranger = await joinWhiteboard("rest-broadcast-other");
 
-        const res = await draw({ wid, t: "circle", "d[0]": "5", th: "3" });
+        const res = await draw({ wid, at: "token", t: "circle", "d[0]": "5", th: "3" });
         await flush(editor);
         await flush(viewer);
         await flush(stranger);
 
         expect(await res.text()).toBe("done");
-        const event = { wid, t: "circle", d: ["5"], th: "3" };
+        // without the id of the editable whiteboard and the access token: the viewer must
+        // learn neither of them
+        const event = { t: "circle", d: ["5"], th: "3" };
         expect(receivedEvents(editor, "drawToWhiteboard")).toEqual([[event]]);
         expect(receivedEvents(viewer, "drawToWhiteboard")).toEqual([[event]]);
         expect(receivedEvents(stranger, "drawToWhiteboard")).toEqual([]);
-        expect(await loadWhiteboard(wid)).toEqual([{ t: "circle", d: ["5"], th: "3" }]);
+        expect(await loadWhiteboard(wid)).toEqual([
+            { at: "token", t: "circle", d: ["5"], th: "3" },
+        ]);
     });
 
     test("Removes markup from all strings of the event", async () => {
@@ -594,18 +598,28 @@ describe("websocket drawToWhiteboard", () => {
         const viewer = await joinWhiteboard(ReadOnlyBackendService.getReadOnlyId(wid));
         const stranger = await joinWhiteboard("ws-draw-other");
 
-        sender.emit("drawToWhiteboard", { wid, t: "line", d: [1, 2, 3, 4], c: "blue" });
+        sender.emit("drawToWhiteboard", {
+            wid,
+            at: "token",
+            t: "line",
+            d: [1, 2, 3, 4],
+            c: "blue",
+        });
         await flush(sender);
         await flush(editor);
         await flush(viewer);
         await flush(stranger);
 
-        const event = { wid, t: "line", d: [1, 2, 3, 4], c: "blue" };
+        // without the id of the editable whiteboard and the access token: the viewer must
+        // learn neither of them
+        const event = { t: "line", d: [1, 2, 3, 4], c: "blue" };
         expect(receivedEvents(editor, "drawToWhiteboard")).toEqual([[event]]);
         expect(receivedEvents(viewer, "drawToWhiteboard")).toEqual([[event]]);
         expect(receivedEvents(sender, "drawToWhiteboard")).toEqual([]);
         expect(receivedEvents(stranger, "drawToWhiteboard")).toEqual([]);
-        expect(await loadWhiteboard(wid)).toEqual([{ t: "line", d: [1, 2, 3, 4], c: "blue" }]);
+        expect(await loadWhiteboard(wid)).toEqual([
+            { at: "token", t: "line", d: [1, 2, 3, 4], c: "blue" },
+        ]);
     });
 
     test("Strips script from the textbox text before forwarding it", async () => {
@@ -715,6 +729,31 @@ describe("untrusted whiteboard ids and events", () => {
             expect((await fetch(`${baseUrl}/api/getReadOnlyWid?${query}`)).status).toBe(400);
             expect((await draw({ wid, t: "clear" })).status).toBe(400);
             expect((await upload({ wid, imagedata: PNG_BASE64 })).status).toBe(400);
+        }
+    );
+
+    // every object has members of these names: they must be whiteboards like any other
+    test.each(["constructor", "toString", "valueOf", "hasOwnProperty"])(
+        "Handles the whiteboard id %p like any other id",
+        async (wid) => {
+            const socket = await joinWhiteboard(wid);
+
+            expect(await loadWhiteboard(wid)).toEqual([]);
+            socket.emit("drawToWhiteboard", { t: "rect", d: [1, 2, 3, 4], username: "anna" });
+            await flush(socket);
+            expect(await loadWhiteboard(wid)).toEqual([
+                { t: "rect", d: [1, 2, 3, 4], username: "anna" },
+            ]);
+
+            socket.emit("drawToWhiteboard", { t: "undo", username: "anna" });
+            await flush(socket);
+            expect(await loadWhiteboard(wid)).toEqual([]);
+
+            socket.emit("drawToWhiteboard", { t: "redo", username: "anna" });
+            socket.emit("drawToWhiteboard", { t: "clear" });
+            await flush(socket);
+            expect(await loadWhiteboard(wid)).toEqual([]);
+            expect((await draw({ wid, t: "rect" })).status).toBe(200);
         }
     );
 

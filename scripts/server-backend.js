@@ -248,7 +248,8 @@ function startBackendServer(port) {
         }
 
         if (accessToken === "" || accessToken == at) {
-            const broadcastTo = (wid) => io.compress(false).to(wid).emit("drawToWhiteboard", query);
+            const broadcastTo = (wid) =>
+                io.compress(false).to(wid).emit("drawToWhiteboard", withoutSecrets(query));
             // broadcast to current whiteboard
             broadcastTo(wid);
             // broadcast the same query to the associated read-only whiteboard
@@ -394,7 +395,10 @@ function startBackendServer(port) {
                 // the whiteboard is the one this client joined, whatever the event claims
                 content["wid"] = whiteboardId;
                 const broadcastTo = (wid) =>
-                    socket.compress(false).broadcast.to(wid).emit("drawToWhiteboard", content);
+                    socket
+                        .compress(false)
+                        .broadcast.to(wid)
+                        .emit("drawToWhiteboard", withoutSecrets(content));
                 // broadcast to current whiteboard
                 broadcastTo(whiteboardId);
                 // broadcast the same content to the associated read-only whiteboard
@@ -467,6 +471,17 @@ function startBackendServer(port) {
     // and a file name, so anything else is rejected.
     function isValidWid(wid) {
         return typeof wid === "string" && /^[a-zA-Z0-9-]{1,200}$/.test(wid);
+    }
+
+    /**
+     * An event as the other participants get it: without the id of the editable whiteboard
+     * and the access token of the sender. A read-only viewer must learn neither of them.
+     * @param {object} content the event as it arrived
+     * @returns {object} a copy without "wid" and "at"
+     */
+    function withoutSecrets(content) {
+        const { wid, at, ...event } = content;
+        return event;
     }
 
     //Prevent cross site scripting (xss)

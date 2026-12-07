@@ -37,6 +37,26 @@ describe("in memory", () => {
         ]);
     });
 
+    // every object has members of these names: they must be whiteboards like any other
+    test.each(["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"])(
+        "Stores, undoes and redoes on a whiteboard with the id %p",
+        (wid) => {
+            expect(s_whiteboard.loadStoredData(wid)).toEqual([]);
+
+            draw(wid, "anna", 1);
+            expect(s_whiteboard.loadStoredData(wid)).toHaveLength(1);
+
+            s_whiteboard.handleEventsAndData({ t: "undo", wid, username: "anna" });
+            expect(s_whiteboard.loadStoredData(wid)).toEqual([]);
+
+            s_whiteboard.handleEventsAndData({ t: "redo", wid, username: "anna" });
+            expect(s_whiteboard.loadStoredData(wid)).toHaveLength(1);
+
+            s_whiteboard.handleEventsAndData({ t: "clear", wid });
+            expect(s_whiteboard.loadStoredData(wid)).toEqual([]);
+        }
+    );
+
     test("Does not store events that are no drawing, e.g. the cursor position", () => {
         const wid = "mem-cursor";
 

@@ -479,6 +479,116 @@ describe("cursors of other users", () => {
     });
 });
 
+describe("events that carry markup instead of names, ids and colors", () => {
+    const MARKUP = '<img src="x" onerror="alert(1)">';
+    const ATTRIBUTE = '" onmouseover="alert(1)';
+
+    beforeEach(() => open());
+
+    function badges() {
+        return whiteboard.cursorContainer.find(".userbadge");
+    }
+
+    // a name as main.js and the whiteboard encode it
+    function encodeName(name) {
+        return Buffer.from(encodeURIComponent(name))
+            .toString("base64")
+            .replace(/[^0-9a-z]/gi, "");
+    }
+
+    function elementsWithHandlers(container) {
+        return container
+            .find("*")
+            .filter((index, element) =>
+                element.getAttributeNames().some((name) => name.startsWith("on"))
+            );
+    }
+
+    test("Shows markup in a user name as text", () => {
+        page.remote({ t: "cursor", event: "move", d: [100, 200], username: encodeName(MARKUP) });
+
+        expect(badges()).toHaveLength(1);
+        expect(badges().text()).toBe(MARKUP);
+        expect(badges().find("img")).toHaveLength(0);
+    });
+
+    test.each([
+        ["markup", 'a"><img src="x" onerror="alert(1)">'],
+        ["a selector", "a, .userbadge"],
+        ["a blank", "a onmouseover=alert(1)"],
+        ["no text", { toString: () => "a" }],
+        ["nothing", undefined],
+    ])("Ignores a cursor whose encoded user name is %s", (description, username) => {
+        page.remote({ t: "cursor", event: "move", d: [100, 200], username: USERNAME });
+
+        page.remote({ t: "cursor", event: "move", d: [300, 400], username });
+        page.remote({ t: "cursor", event: "out", username });
+
+        expect(badges()).toHaveLength(1);
+        expect(badges().text()).toBe(DISPLAY_NAME);
+        expect(whiteboard.cursorContainer.find("img")).toHaveLength(0);
+        expect(elementsWithHandlers(whiteboard.cursorContainer)).toHaveLength(0);
+    });
+
+    test.each([
+        ["is no Base64 text", "abcde"],
+        ["is no URI encoded text", Buffer.from("%E0%A4").toString("base64")],
+    ])("Shows a badge without text for a user name that %s", (description, username) => {
+        page.remote({ t: "cursor", event: "move", d: [100, 200], username });
+
+        expect(badges()).toHaveLength(1);
+        expect(badges().text()).toBe("");
+        expect(badges().hasClass(username)).toBe(true);
+    });
+
+    test.each([
+        ["the font color", ["red" + ATTRIBUTE, "yellow", 2, 50, 60, "tx1", false]],
+        ["the background color", ["red", "yellow;" + ATTRIBUTE, 2, 50, 60, "tx1", false]],
+        ["the font size", ["red", "yellow", "2em;" + ATTRIBUTE, 50, 60, "tx1", false]],
+        ["the left position", ["red", "yellow", 2, "50px;" + ATTRIBUTE, 60, "tx1", false]],
+        ["the top position", ["red", "yellow", 2, 50, "60px;" + ATTRIBUTE, "tx1", false]],
+    ])("Adds a textbox without event handlers for markup as %s", (description, data) => {
+        page.remote({ t: "addTextBox", d: data });
+
+        expect(textBox("tx1")).toHaveLength(1);
+        expect(textBox("tx1")[0].getAttributeNames().sort()).toEqual(["class", "id", "style"]);
+        expect(elementsWithHandlers(whiteboard.textContainer)).toHaveLength(0);
+    });
+
+    test.each([
+        ["markup", "tx1" + ATTRIBUTE],
+        ["a selector", "tx1, .textBox"],
+        ["no text", 5],
+        ["nothing", undefined],
+    ])("Adds no textbox whose id is %s", (description, id) => {
+        page.remote({ t: "addTextBox", d: ["red", "yellow", 2, 50, 60, id, false] });
+
+        expect(whiteboard.textContainer.children()).toHaveLength(0);
+        expect(whiteboard.drawBuffer).toEqual([]);
+    });
+
+    test.each([
+        ["setTextboxText", [base64("changed")]],
+        ["removeTextbox", []],
+        ["setTextboxPosition", [300, 400]],
+        ["setTextboxFontSize", [5]],
+        ["setTextboxFontColor", ["blue"]],
+        ["setTextboxBackgroundColor", ["green"]],
+    ])("Ignores %s with a selector instead of the id of a textbox", (tool, values) => {
+        page.remote({ t: "addTextBox", d: ["red", "yellow", 2, 50, 60, "tx1", false] });
+        page.remote({ t: "setTextboxText", d: ["tx1", base64("text")] });
+        const before = textBox("tx1")[0].outerHTML;
+        const remembered = whiteboard.drawBuffer.length;
+
+        page.remote({ t: tool, d: ["nothing, .textBox", ...values] });
+        page.remote({ t: tool });
+
+        expect(textBox("tx1")).toHaveLength(1);
+        expect(textBox("tx1")[0].outerHTML).toBe(before);
+        expect(whiteboard.drawBuffer).toHaveLength(remembered);
+    });
+});
+
 describe("remembering events", () => {
     beforeEach(() => open());
 

@@ -11,6 +11,34 @@ const RAD_TO_DEG = 180.0 / Math.PI;
 const DEG_TO_RAD = Math.PI / 180.0;
 const _45_DEG_IN_RAD = 45 * DEG_TO_RAD;
 
+// Events of other participants name text boxes and users. A text box id becomes an element id
+// and a selector, a user name a class name and a selector, so both are accepted only in the
+// form this code creates them: "tx" + time, and the letters and digits of a Base64 text.
+const TEXTBOX_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+const USERNAME_PATTERN = /^[0-9a-z]+$/i;
+const TEXTBOX_TOOLS = [
+    "addTextBox",
+    "setTextboxText",
+    "removeTextbox",
+    "setTextboxPosition",
+    "setTextboxFontSize",
+    "setTextboxFontColor",
+    "setTextboxBackgroundColor",
+];
+
+/**
+ * The name a participant entered, from the encoded form it travels in.
+ * @param {string} username Base64 of the URI encoded name
+ * @returns {string} the name, or an empty text if it cannot be decoded
+ */
+function decodeUsername(username) {
+    try {
+        return decodeURIComponent(atob(username));
+    } catch (e) {
+        return "";
+    }
+}
+
 const whiteboard = {
     canvas: null,
     ctx: null,
@@ -1030,34 +1058,12 @@ const whiteboard = {
         remote
     ) {
         var _this = this;
-        var cssclass = "textBox";
-        if (isStickyNote) {
-            cssclass += " stickyNote";
-        }
-
         left = left + _this.viewCoords.x;
         top = top + _this.viewCoords.y;
         let editable = _this.tool == "text" || _this.tool === "stickynote" ? "true" : "false";
         var textBox = $(
-            '<div id="' +
-                txId +
-                '" class="' +
-                cssclass +
-                '" style="font-family: Monospace; position:absolute; top:' +
-                top +
-                "px; left:" +
-                left +
-                "px;" +
-                "background-color:" +
-                textboxBackgroundColor +
-                ';">' +
-                '<div contentEditable="' +
-                editable +
-                '" spellcheck="false" class="textContent" style="outline: none; font-size:' +
-                fontsize +
-                "em; color:" +
-                textcolor +
-                '; min-width:50px; min-height:100%;"></div>' +
+            '<div class="textBox" style="font-family: Monospace; position:absolute;">' +
+                '<div spellcheck="false" class="textContent" style="outline: none; min-width:50px; min-height:100%;"></div>' +
                 '<div title="' +
                 (_this.lang === "de" ? "Textfeld entfernen" : "Remove Textbox") +
                 '" class="removeIcon" style="position:absolute; cursor:pointer; top:-3px; right:2px;"><b>🗑</b></div>' +
@@ -1066,6 +1072,20 @@ const whiteboard = {
                 '" class="moveIcon" style="position:absolute; cursor:move; top:1px; left:2px; font-size: 0.5em;"><i class="fas fa-expand-arrows-alt"></i></div>' +
                 "</div>"
         );
+        // The values come from other participants as well: set as attribute and style values
+        // they cannot add markup, which they could as part of the HTML text above.
+        textBox.attr("id", txId).css({
+            top: top + "px",
+            left: left + "px",
+            "background-color": textboxBackgroundColor,
+        });
+        if (isStickyNote) {
+            textBox.addClass("stickyNote");
+        }
+        textBox
+            .find(".textContent")
+            .attr("contenteditable", editable)
+            .css({ "font-size": fontsize + "em", color: textcolor });
         _this.latestActiveTextBoxId = txId;
         textBox.click(function (e) {
             e.preventDefault();
@@ -1353,6 +1373,17 @@ const whiteboard = {
         var username = content["username"];
         var thickness = content["th"];
 
+        if (TEXTBOX_TOOLS.includes(tool)) {
+            const txId = data ? data[tool === "addTextBox" ? 5 : 0] : undefined;
+            if (typeof txId !== "string" || !TEXTBOX_ID_PATTERN.test(txId)) return;
+        }
+        if (
+            tool === "cursor" &&
+            !(typeof username === "string" && USERNAME_PATTERN.test(username))
+        ) {
+            return;
+        }
+
         window.requestAnimationFrame(function () {
             if (tool === "line" || tool === "pen") {
                 if (data.length == 4) {
@@ -1431,28 +1462,29 @@ const whiteboard = {
                 _this.undoBuffer = [];
                 _this.drawId = 0;
             } else if (tool === "cursor" && _this.settings) {
+                const badge = _this.cursorContainer.find("." + username);
                 if (content["event"] === "move") {
-                    if (_this.cursorContainer.find("." + content["username"]).length >= 1) {
-                        _this.cursorContainer.find("." + content["username"]).css({
+                    if (badge.length >= 1) {
+                        badge.css({
                             left: data[0] + _this.viewCoords.x + "px",
                             top: data[1] + _this.viewCoords.y - 15 + "px",
                         });
                     } else {
-                        _this.cursorContainer.append(
-                            '<div style="font-size:0.8em; padding-left:2px; padding-right:2px; background:gray; color:white; border-radius:3px; position:absolute; left:' +
-                                (data[0] + _this.viewCoords.x) +
-                                "px; top:" +
-                                (data[1] + _this.viewCoords.y - 151) +
-                                'px;" class="userbadge ' +
-                                content["username"] +
-                                '">' +
+                        const newBadge = $(
+                            '<div style="font-size:0.8em; padding-left:2px; padding-right:2px; background:gray; color:white; border-radius:3px; position:absolute;" class="userbadge">' +
                                 '<div style="width:4px; height:4px; background:gray; position:absolute; top:13px; left:-2px; border-radius:50%;"></div>' +
-                                decodeURIComponent(atob(content["username"])) +
                                 "</div>"
                         );
+                        newBadge.addClass(username).css({
+                            left: data[0] + _this.viewCoords.x + "px",
+                            top: data[1] + _this.viewCoords.y - 151 + "px",
+                        });
+                        // the name is whatever its owner typed: show it as text, never as markup
+                        newBadge.append(document.createTextNode(decodeUsername(username)));
+                        _this.cursorContainer.append(newBadge);
                     }
                 } else {
-                    _this.cursorContainer.find("." + content["username"]).remove();
+                    badge.remove();
                 }
             } else if (tool === "undo") {
                 _this.undoWhiteboard(username);

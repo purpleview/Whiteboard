@@ -109,6 +109,30 @@ describe("deprecated settings", () => {
         expect(console.warn.mock.calls[0][1]).toContain("(webdav) from the CLI");
     });
 
+    // EN-3893: the setting was written to the backend section, which the schema rejects
+    test("Hides the smallest screen indicator from the environment and warns", () => {
+        const config = loadConfig([], { disablesmallestscreen: "true" });
+
+        expect(config.frontend.showSmallestScreenIndicator).toBe(false);
+        expect(config.backend).not.toHaveProperty("showSmallestScreenIndicator");
+        expect(console.warn).toHaveBeenCalledTimes(1);
+        expect(console.warn.mock.calls[0][1]).toContain(
+            "(disablesmallestscreen) from the environment"
+        );
+    });
+
+    test("Hides the smallest screen indicator from the command line and warns", () => {
+        const config = loadConfig(["--disablesmallestscreen=true"]);
+
+        expect(config.frontend.showSmallestScreenIndicator).toBe(false);
+        expect(console.warn).toHaveBeenCalledTimes(1);
+        expect(console.warn.mock.calls[0][1]).toContain("(disablesmallestscreen) from the CLI");
+    });
+
+    test("Shows the smallest screen indicator by default", () => {
+        expect(loadConfig().frontend.showSmallestScreenIndicator).toBe(true);
+    });
+
     test("Lets the command line win over the environment", () => {
         const config = loadConfig(["--accesstoken=from-cli"], { accesstoken: "from-env" });
 

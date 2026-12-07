@@ -36,7 +36,7 @@ function updateConfigFromStartArgs(startArgs) {
     deprecateCliArg("accesstoken", (val) => (config.backend.accessToken = val));
     deprecateCliArg(
         "disablesmallestscreen",
-        () => (config.backend.showSmallestScreenIndicator = false)
+        () => (config.frontend.showSmallestScreenIndicator = false)
     );
     deprecateCliArg("webdav", () => (config.backend.enableWebdav = true));
 }
@@ -61,7 +61,7 @@ function updateConfigFromEnv() {
     deprecateEnv("accesstoken", (val) => (config.backend.accessToken = val));
     deprecateEnv(
         "disablesmallestscreen",
-        () => (config.backend.showSmallestScreenIndicator = false)
+        () => (config.frontend.showSmallestScreenIndicator = false)
     );
     deprecateEnv("webdav", () => (config.backend.enableWebdav = true));
 }

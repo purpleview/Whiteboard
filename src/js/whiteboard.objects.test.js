@@ -5,7 +5,7 @@
 jest.mock("@fortawesome/fontawesome-svg-core", () => ({ dom: { i2svg: jest.fn() } }));
 jest.mock("html2canvas", () => jest.fn());
 
-import { $, cleanupDom, setElementRect } from "../../test/dom";
+import { $, cleanupDom, runAnimationFrames, setElementRect } from "../../test/dom";
 import { openWhiteboard, round, START_TIME, USERNAME } from "../../test/whiteboardHarness";
 
 let page;
@@ -326,6 +326,211 @@ describe("font size and colors of the active textbox", () => {
         whiteboard.setTextBackgroundColor("green");
 
         expect(page.sent).toEqual([]);
+    });
+});
+
+describe("undo and redo with textboxes", () => {
+    const OTHER = Buffer.from("Ben").toString("base64");
+
+    beforeEach(() => {
+        open();
+        whiteboard.setTool("text");
+    });
+
+    function boxes() {
+        return whiteboard.textContainer.find(".textBox");
+    }
+
+    function texts() {
+        return boxes()
+            .find(".textContent")
+            .toArray()
+            .map((element) => element.innerHTML);
+    }
+
+    function type(box, html) {
+        box.find(".textContent").html(html).trigger("input");
+    }
+
+    function drawLine(from, to) {
+        whiteboard.setTool("line");
+        page.drag(from, to);
+        whiteboard.setTool("text");
+    }
+
+    function undo() {
+        whiteboard.undoWhiteboardClick();
+        runAnimationFrames();
+    }
+
+    function redo() {
+        whiteboard.redoWhiteboardClick();
+        runAnimationFrames();
+    }
+
+    function rememberedTools() {
+        return whiteboard.drawBuffer.map((event) => event.t);
+    }
+
+    test("Shows every textbox once after an undo and a redo", () => {
+        const id = addTextBoxAt(50, 60).attr("id");
+        type(boxes(), "Hello");
+        drawLine([10, 10], [50, 50]);
+
+        undo();
+
+        expect(boxes()).toHaveLength(1);
+        expect(boxes().attr("id")).toBe(id);
+        expect(texts()).toEqual(["Hello"]);
+
+        redo();
+
+        expect(boxes()).toHaveLength(1);
+        expect(texts()).toEqual(["Hello"]);
+    });
+
+    test("Shows every textbox once after an undo and a redo of another user", () => {
+        addTextBoxAt(50, 60);
+        addTextBoxAt(300, 300);
+        page.remote({ t: "line", d: [1, 2, 3, 4], c: "red", th: 2, username: OTHER, drawId: 0 });
+
+        page.remote({ t: "undo", username: OTHER });
+
+        expect(boxes()).toHaveLength(2);
+
+        page.remote({ t: "redo", username: OTHER });
+
+        expect(boxes()).toHaveLength(2);
+    });
+
+    test("Undo removes the textbox added last and redo brings it back", () => {
+        addTextBoxAt(50, 60);
+        const second = addTextBoxAt(300, 300).attr("id");
+
+        undo();
+
+        expect(boxes()).toHaveLength(1);
+        expect(boxes().attr("id")).not.toBe(second);
+
+        redo();
+
+        expect(boxes()).toHaveLength(2);
+        expect(boxes().last().attr("id")).toBe(second);
+    });
+
+    test("Undo takes back a new textbox without the lines drawn before and after it", () => {
+        drawLine([10, 10], [50, 50]);
+        addTextBoxAt(50, 60);
+        drawLine([100, 100], [150, 150]);
+
+        undo();
+
+        expect(rememberedTools()).toEqual(["line", "addTextBox"]);
+        expect(boxes()).toHaveLength(1);
+
+        undo();
+
+        expect(rememberedTools()).toEqual(["line"]);
+        expect(boxes()).toHaveLength(0);
+    });
+
+    test("Undo takes back the typed text without the textbox and the line drawn after it", () => {
+        const box = addTextBoxAt(50, 60);
+        type(box, "H");
+        type(box, "Hello");
+        drawLine([10, 10], [50, 50]);
+
+        undo();
+
+        expect(rememberedTools()).toEqual(["addTextBox", "setTextboxText"]);
+        expect(texts()).toEqual(["Hello"]);
+
+        undo();
+
+        expect(texts()).toEqual([""]);
+
+        undo();
+
+        expect(boxes()).toHaveLength(0);
+    });
+
+    test("Counts changes of one kind to one textbox in a row as one step", () => {
+        const first = addTextBoxAt(50, 60);
+        type(first, "a");
+        type(first, "ab");
+        whiteboard.setStrokeThickness(7);
+        whiteboard.setStrokeThickness(8);
+        const second = addTextBoxAt(300, 300);
+        type(second, "c");
+        first.find(".removeIcon").click();
+        drawLine([10, 10], [50, 50]);
+        drawLine([100, 100], [150, 150]);
+
+        expect(page.sentDrawings().map((event) => [event.t, event.drawId])).toEqual([
+            ["addTextBox", 0],
+            ["setTextboxText", 1],
+            ["setTextboxText", 1],
+            ["setTextboxFontSize", 2],
+            ["setTextboxFontSize", 2],
+            ["addTextBox", 3],
+            ["setTextboxText", 4],
+            ["removeTextbox", 5],
+            ["line", 6],
+            ["line", 7],
+        ]);
+    });
+
+    test("Keeps only the latest text of a textbox, as the server does", () => {
+        const box = addTextBoxAt(50, 60);
+        const id = box.attr("id");
+        type(box, "a");
+        type(box, "ab");
+        page.remote({ t: "addTextBox", d: ["red", "yellow", 2, 5, 6, "tx1", false] });
+        page.remote({ t: "setTextboxText", d: ["tx1", base64("x")], username: OTHER });
+        page.remote({ t: "setTextboxText", d: ["tx1", base64("xy")], username: OTHER });
+
+        expect(
+            whiteboard.drawBuffer
+                .filter((event) => event.t === "setTextboxText")
+                .map((event) => event.d)
+        ).toEqual([
+            [id, base64("ab")],
+            ["tx1", base64("xy")],
+        ]);
+    });
+
+    test("Imports a file with textboxes as one step after the open one", () => {
+        addTextBoxAt(50, 60);
+        page.sent.length = 0;
+
+        whiteboard.loadJsonData([
+            { t: "addTextBox", d: ["red", "yellow", 2, 5, 6, "tx1", false] },
+            { t: "setTextboxText", d: ["tx1", base64("x")] },
+            { t: "line", d: [1, 2, 3, 4], c: "red", th: 2 },
+            { t: "setTextboxFontSize", d: ["tx1", 3] },
+        ]);
+        runAnimationFrames();
+
+        expect(page.sent.map((event) => event.drawId)).toEqual([1, 1, 1, 1]);
+        expect(whiteboard.drawId).toBe(2);
+
+        undo();
+
+        expect(boxes()).toHaveLength(1);
+        expect(boxes().attr("id")).not.toBe("tx1");
+    });
+
+    test("Starts with the first step again after the whiteboard was cleared", () => {
+        type(addTextBoxAt(50, 60), "a");
+
+        whiteboard.clearWhiteboard();
+        page.sent.length = 0;
+        type(addTextBoxAt(50, 60), "a");
+
+        expect(page.sentDrawings().map((event) => [event.t, event.drawId])).toEqual([
+            ["addTextBox", 0],
+            ["setTextboxText", 1],
+        ]);
     });
 });
 

@@ -73,6 +73,7 @@ const whiteboard = {
     drawBuffer: [],
     undoBuffer: [],
     drawId: 0, //Used for undo/redo functions
+    textBoxStep: null, //The kind of change and the text box of the own step that is still open
     imgDragActive: false,
     latestActiveTextBoxId: false, //The id of the latest clicked Textbox (for font and color change)
     pressedKeys: {},
@@ -1259,6 +1260,8 @@ const whiteboard = {
         }
         _this.canvas.height = _this.canvas.height;
         _this.imgContainer.empty();
+        // the text boxes are part of the drawing that is built again from the remaining events
+        _this.textContainer.empty();
         _this.loadDataInSteps(_this.drawBuffer, false, function (stepData) {
             //Nothing to do
         });
@@ -1286,6 +1289,8 @@ const whiteboard = {
         }
         _this.canvas.height = _this.canvas.height;
         _this.imgContainer.empty();
+        // the text boxes are part of the drawing that is built again from the remaining events
+        _this.textContainer.empty();
         _this.loadDataInSteps(_this.drawBuffer, false, function (stepData) {
             //Nothing to do
         });
@@ -1517,7 +1522,51 @@ const whiteboard = {
             content["username"] = content["username"]
                 ? content["username"]
                 : _this.settings.username;
-            _this.drawBuffer.push(content);
+            _this.rememberEvent(content);
+        }
+    },
+    /**
+     * Keep an event as part of the drawing.
+     * Like the server it keeps only the latest text of a text box, so an undo leaves the same
+     * text here as for somebody who loads the whiteboard afterwards.
+     * @param {object} content the event
+     */
+    rememberEvent(content) {
+        if (content["t"] === "setTextboxText") {
+            for (var i = this.drawBuffer.length - 1; i >= 0; i--) {
+                if (
+                    this.drawBuffer[i]["t"] === "setTextboxText" &&
+                    this.drawBuffer[i]["d"][0] === content["d"][0]
+                ) {
+                    this.drawBuffer.splice(i, 1);
+                }
+            }
+        }
+        this.drawBuffer.push(content);
+    },
+    /**
+     * Start a new step for undo where the event to send needs one.
+     * Changes to text boxes do not end with a mouse button going up like a drawing does:
+     * changes of one kind to one text box in a row are one step, and the first other event
+     * after them starts the next one.
+     * @param {object} content the event to send
+     */
+    startStepFor(content) {
+        const tool = content["t"];
+        if (TEXTBOX_TOOLS.includes(tool)) {
+            const step = tool + " " + content["d"][tool === "addTextBox" ? 5 : 0];
+            if (this.textBoxStep && this.textBoxStep !== step) {
+                this.drawId++;
+            }
+            this.textBoxStep = step;
+        } else if (tool !== "cursor") {
+            this.endTextBoxStep();
+        }
+    },
+    endTextBoxStep() {
+        if (this.textBoxStep) {
+            this.drawId++;
+            this.textBoxStep = null;
         }
     },
     userLeftWhiteboard(username) {
@@ -1643,8 +1692,10 @@ const whiteboard = {
     },
     loadJsonData(content, doneCallback) {
         var _this = this;
+        // the whole import is one step, whatever it contains
+        _this.endTextBoxStep();
         _this.loadDataInSteps(content, false, function (stepData, index) {
-            _this.sendFunction(stepData);
+            _this.sendFunction(stepData, true);
             if (index >= content.length - 1) {
                 //Done with all data
                 _this.drawId++;
@@ -1654,9 +1705,12 @@ const whiteboard = {
             }
         });
     },
-    sendFunction: function (content) {
+    sendFunction: function (content, isPartOfOpenStep) {
         //Sends every draw to server
         var _this = this;
+        if (!isPartOfOpenStep) {
+            _this.startStepFor(content);
+        }
         content["wid"] = _this.settings.whiteboardId;
         content["username"] = _this.settings.username;
         content["drawId"] = _this.drawId;
@@ -1684,7 +1738,7 @@ const whiteboard = {
                 "setTextboxBackgroundColor",
             ].includes(tool)
         ) {
-            _this.drawBuffer.push(content);
+            _this.rememberEvent(content);
         }
     },
     refreshCursorAppearance() {

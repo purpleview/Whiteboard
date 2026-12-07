@@ -73,9 +73,14 @@ jobs:
       # Badge nur auf master fortschreiben. Bei Pull Requests und
       # Feature-Branches waere ein Commit unerwuenscht, beim Aufruf aus
       # build-docker.yml zeigt github.ref auf den Tag - beides faellt hier raus.
+      #
+      # Only in the direct run: a push to master also starts build-docker.yml,
+      # which calls this workflow (github.workflow is the name of the caller
+      # there). Two runs pushing the same badge commit make one of them fail
+      # with "cannot lock ref", and the failed one writes no coverage stamp.
       - name: Coverage-Badge in der README aktualisieren
         id: badge
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.workflow == 'Tests'
         run: python3 .github/scripts/update_badge.py coverage --percent ${{ steps.coverage.outputs.percent }}
 
       - name: Badge committen

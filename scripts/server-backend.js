@@ -134,7 +134,11 @@ function startBackendServer(port) {
      */
     app.post("/api/upload", function (req, res) {
         //File upload
-        var form = new formidable.IncomingForm(); //Receive form
+        // Receive form. Without the plugin "octetstream": it would write the body of a request
+        // of that content type into the temp folder, where nothing would ever remove it.
+        var form = new formidable.IncomingForm({
+            enabledPlugins: ["querystring", "multipart", "json"],
+        });
         var formData = {
             fields: {},
         };
@@ -268,7 +272,13 @@ function startBackendServer(port) {
 
         const readOnlyWid = ReadOnlyBackendService.getReadOnlyId(wid);
 
+        // both become part of what is written: the date of the file name, the image data of
+        // the file. A JSON body can carry any type, a form any text.
         const date = fields["date"] || +new Date();
+        if (!/^[0-9]{1,20}$/.test(String(date))) return callback("400");
+        if (fields["imagedata"] !== undefined && typeof fields["imagedata"] !== "string") {
+            return callback("400");
+        }
         const filename = `${readOnlyWid}_${date}.png`;
         let webdavaccess = fields["webdavaccess"] || false;
         try {

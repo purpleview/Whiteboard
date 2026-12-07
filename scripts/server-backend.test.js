@@ -343,6 +343,24 @@ describe("POST /api/upload", () => {
             }
         });
 
+        test("Answers 400 for a body that is no form and stores nothing of it", async () => {
+            const writeStream = jest.spyOn(fs, "WriteStream", "get");
+
+            try {
+                const res = await fetch(`${baseUrl}/api/upload`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/octet-stream" },
+                    body: Buffer.alloc(5000, 1),
+                    signal: AbortSignal.timeout(2000),
+                });
+
+                expect(res.status).toBe(400);
+                expect(writeStream).not.toHaveBeenCalled();
+            } finally {
+                writeStream.mockRestore();
+            }
+        });
+
         test("Answers 400 for a form that cannot be parsed", async () => {
             const res = await fetch(`${baseUrl}/api/upload`, {
                 method: "POST",
@@ -353,6 +371,64 @@ describe("POST /api/upload", () => {
 
             expect(res.status).toBe(400);
         });
+    });
+
+    test.each(["../x", "7.png/../../x", "1e3", "-1", " "])(
+        "Answers 400 for the date %p, which is no time, and writes no file",
+        async (date) => {
+            const wid = "upload-date";
+            const writeFile = jest.spyOn(require("fs-extra"), "writeFile");
+
+            try {
+                const res = await upload({ wid, date, imagedata: PNG_BASE64 });
+
+                expect(res.status).toBe(400);
+                expect(writeFile).not.toHaveBeenCalled();
+            } finally {
+                writeFile.mockRestore();
+                fs.rmSync(uploadDir(wid), { recursive: true, force: true });
+            }
+        }
+    );
+
+    test.each([5, ["a"], { a: 1 }, true])(
+        "Answers 400 for the image data %p of a JSON body, which is no text",
+        async (imagedata) => {
+            const wid = "upload-json";
+
+            try {
+                const res = await fetch(`${baseUrl}/api/upload`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ wid, imagedata }),
+                    signal: AbortSignal.timeout(2000),
+                });
+
+                expect(res.status).toBe(400);
+            } finally {
+                fs.rmSync(uploadDir(wid), { recursive: true, force: true });
+            }
+        }
+    );
+
+    test("Saves the image of a JSON body with the date as a number", async () => {
+        const wid = "upload-json-image";
+        const readOnlyWid = ReadOnlyBackendService.getReadOnlyId(wid);
+
+        try {
+            const res = await fetch(`${baseUrl}/api/upload`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ wid, date: 7, imagedata: PNG_BASE64 }),
+                signal: AbortSignal.timeout(2000),
+            });
+
+            expect(res.status).toBe(200);
+            const file = path.join(uploadDir(wid), `${readOnlyWid}_7.png`);
+            expect(fs.readFileSync(file).toString("base64")).toBe(PNG_BASE64);
+        } finally {
+            fs.rmSync(uploadDir(wid), { recursive: true, force: true });
+        }
     });
 
     test("Names the file after the current time without a date", async () => {

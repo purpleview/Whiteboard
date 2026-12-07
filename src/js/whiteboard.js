@@ -14,7 +14,7 @@ const _45_DEG_IN_RAD = 45 * DEG_TO_RAD;
 // Events of other participants name text boxes and users. A text box id becomes an element id
 // and a selector, a user name a class name and a selector, so both are accepted only in the
 // form this code creates them: "tx" + time, and the letters and digits of a Base64 text.
-const TEXTBOX_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+const TEXTBOX_ID_PATTERN = /^tx[0-9]+$/;
 const USERNAME_PATTERN = /^[0-9a-z]+$/i;
 const TEXTBOX_TOOLS = [
     "addTextBox",
@@ -25,6 +25,25 @@ const TEXTBOX_TOOLS = [
     "setTextboxFontColor",
     "setTextboxBackgroundColor",
 ];
+
+/**
+ * Whether the text box or the user an event names has the form above.
+ * @param {object} content the event
+ * @returns {boolean} false for an event that must be ignored
+ */
+function hasExpectedNames(content) {
+    const tool = content["t"];
+    const data = content["d"];
+    if (TEXTBOX_TOOLS.includes(tool)) {
+        const txId = data ? data[tool === "addTextBox" ? 5 : 0] : undefined;
+        return typeof txId === "string" && TEXTBOX_ID_PATTERN.test(txId);
+    }
+    if (tool === "cursor") {
+        const username = content["username"];
+        return typeof username === "string" && USERNAME_PATTERN.test(username);
+    }
+    return true;
+}
 
 /**
  * The name a participant entered, from the encoded form it travels in.
@@ -1386,16 +1405,7 @@ const whiteboard = {
         var username = content["username"];
         var thickness = content["th"];
 
-        if (TEXTBOX_TOOLS.includes(tool)) {
-            const txId = data ? data[tool === "addTextBox" ? 5 : 0] : undefined;
-            if (typeof txId !== "string" || !TEXTBOX_ID_PATTERN.test(txId)) return;
-        }
-        if (
-            tool === "cursor" &&
-            !(typeof username === "string" && USERNAME_PATTERN.test(username))
-        ) {
-            return;
-        }
+        if (!hasExpectedNames(content)) return;
 
         window.requestAnimationFrame(function () {
             if (tool === "line" || tool === "pen") {
@@ -1703,7 +1713,10 @@ const whiteboard = {
         // the whole import is one step, whatever it contains
         _this.endTextBoxStep();
         _this.loadDataInSteps(content, false, function (stepData, index) {
-            _this.sendFunction(stepData, true);
+            // what was not drawn is not sent and not remembered either
+            if (hasExpectedNames(stepData)) {
+                _this.sendFunction(stepData, true);
+            }
             if (index >= content.length - 1) {
                 //Done with all data
                 _this.drawId++;

@@ -564,6 +564,7 @@ describe("events that carry markup instead of names, ids and colors", () => {
     test.each([
         ["markup", "tx1" + ATTRIBUTE],
         ["a selector", "tx1, .textBox"],
+        ["the id of another element", "toolbar"],
         ["no text", 5],
         ["nothing", undefined],
     ])("Adds no textbox whose id is %s", (description, id) => {
@@ -592,6 +593,29 @@ describe("events that carry markup instead of names, ids and colors", () => {
         expect(textBox("tx1")).toHaveLength(1);
         expect(textBox("tx1")[0].outerHTML).toBe(before);
         expect(whiteboard.drawBuffer).toHaveLength(remembered);
+    });
+});
+
+describe("events that name another element of the page instead of a textbox", () => {
+    beforeEach(() => open());
+
+    test.each([
+        ["removeTextbox", []],
+        ["setTextboxText", [base64("changed")]],
+        ["setTextboxPosition", [300, 400]],
+        ["setTextboxFontSize", [5]],
+        ["setTextboxFontColor", ["blue"]],
+        ["setTextboxBackgroundColor", ["green"]],
+    ])("Leaves the toolbar and the board alone for %s", (tool, values) => {
+        const before = document.body.innerHTML;
+
+        page.remote({ t: tool, d: ["toolbar", ...values] });
+        page.remote({ t: tool, d: ["whiteboardContainer", ...values] });
+
+        expect($("#toolbar")).toHaveLength(1);
+        expect($("#whiteboardContainer")).toHaveLength(1);
+        expect(document.body.innerHTML).toBe(before);
+        expect(whiteboard.drawBuffer).toEqual([]);
     });
 });
 
@@ -921,6 +945,36 @@ describe("importing a JSON file", () => {
         expect(done).toHaveBeenCalledTimes(1);
         // the import is one action for undo; the next action gets a new id
         expect(whiteboard.drawId).toBe(6);
+    });
+
+    test("Neither sends nor remembers a step that names no textbox", () => {
+        open();
+        const done = jest.fn();
+
+        whiteboard.loadJsonData(
+            [
+                { t: "setTextboxText" },
+                { t: "addTextBox", d: ["red", "yellow", 2, 5, 6, "toolbar", false] },
+                { t: "line", d: [1, 2, 3, 4], c: "red", th: 2 },
+                { t: "removeTextbox", d: ["toolbar"] },
+            ],
+            done
+        );
+        runAnimationFrames();
+
+        expect(page.sent.map((event) => event.t)).toEqual(["line"]);
+        expect(whiteboard.drawBuffer.map((event) => event.t)).toEqual(["line"]);
+        expect($("#toolbar")).toHaveLength(1);
+        expect(done).toHaveBeenCalledTimes(1);
+
+        // the text of a textbox is still remembered afterwards
+        page.remote({ t: "addTextBox", d: ["red", "yellow", 2, 5, 6, "tx1", false] });
+        page.remote({ t: "setTextboxText", d: ["tx1", base64("text")] });
+        expect(whiteboard.drawBuffer.map((event) => event.t)).toEqual([
+            "line",
+            "addTextBox",
+            "setTextboxText",
+        ]);
     });
 
     test("Works without a callback", () => {

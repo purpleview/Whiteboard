@@ -37,6 +37,24 @@ test("Starts only the backend on port 8080 by default", () => {
     expect(console.info).toHaveBeenCalledWith("Starting server in production mode.");
 });
 
+test.each([[[]], [["--mode=production"]]])(
+    "Does not load the dev server module in production mode (args %j)",
+    (args) => {
+        // the Docker image contains neither src/ nor the dev dependencies this module needs
+        const loadDevServerModule = jest.fn(() => jest.fn());
+        const startBackendServer = jest.fn();
+        process.argv = ["node", "server.js", ...args];
+        jest.isolateModules(() => {
+            jest.doMock("./server-frontend-dev", loadDevServerModule);
+            jest.doMock("./server-backend", () => startBackendServer);
+            require("./server");
+        });
+
+        expect(loadDevServerModule).not.toHaveBeenCalled();
+        expect(startBackendServer).toHaveBeenCalledTimes(1);
+    }
+);
+
 test("Starts the backend on the port from the PORT variable in production mode", () => {
     const { startBackendServer } = runServer(["--mode=production"], { PORT: "9000" });
 

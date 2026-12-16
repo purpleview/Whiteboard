@@ -1,5 +1,4 @@
 const { getArgs } = require("./utils");
-const startFrontendDevServer = require("./server-frontend-dev");
 const startBackendServer = require("./server-backend");
 
 const SERVER_MODES = {
@@ -22,6 +21,8 @@ const server_mode = args.mode === "production" ? SERVER_MODES.PRODUCTION : SERVE
 
 if (server_mode === SERVER_MODES.DEVELOPMENT) {
     console.info("Starting server in development mode.");
+    // require here: the module needs src/ and dev dependencies, the Docker image has neither
+    const startFrontendDevServer = require("./server-frontend-dev");
     startFrontendDevServer(8080);
     // this time, it's the frontend server that is on port 8080
     // requests for the backend will be proxied to prevent cross origins errors

@@ -236,3 +236,5 @@ npm test
 ```
 
 The same suite runs in CI (`.github/workflows/tests.yml`) on every push and pull request; on `master` it updates the coverage badge above and publishes the coverage stamp to the `metrics` branch.
+
+Before an image is pushed, `.github/workflows/build-docker.yml` starts it and waits for `/api/health`. For a tag `v1.2.3` the same workflow sets the version in `package.json` inside the image to `1.2.3`, so the server log and the SBOM show the released version.

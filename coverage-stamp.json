@@ -1,8 +1,8 @@
 {
   "repo": "Whiteboard",
-  "commit": "fd36ccd697903968a41fbb44044f58174dbe6613",
-  "commitDate": "2026-12-07T11:09:06Z",
-  "generated": "2026-12-07T11:09:17.8519798+00:00",
+  "commit": "4b1db248945d9e47d7a521ac26a9c0c8cd9c3ab8",
+  "commitDate": "2026-12-16T09:01:40+01:00",
+  "generated": "2026-12-16T08:02:27.9130301+00:00",
   "reports": [
     "coverage/cobertura-coverage.xml"
   ],
@@ -72,8 +72,8 @@
       "covered": 57
     },
     "2020-04": {
-      "coverable": 133,
-      "covered": 131
+      "coverable": 132,
+      "covered": 130
     },
     "2020-05": {
       "coverable": 841,
@@ -192,44 +192,44 @@
       "covered": 33
     },
     "2026-12": {
-      "coverable": 141,
-      "covered": 141
+      "coverable": 142,
+      "covered": 142
     }
   },
   "byCutoff": {
-    "2026-09-07": {
+    "2026-09-16": {
       "newer": {
-        "coverable": 174,
-        "covered": 174,
+        "coverable": 175,
+        "covered": 175,
         "rate": 100.0
       },
       "older": {
-        "coverable": 1972,
-        "covered": 1846,
+        "coverable": 1971,
+        "covered": 1845,
         "rate": 93.6
       }
     },
-    "2026-06-07": {
+    "2026-06-16": {
       "newer": {
-        "coverable": 174,
-        "covered": 174,
+        "coverable": 175,
+        "covered": 175,
         "rate": 100.0
       },
       "older": {
-        "coverable": 1972,
-        "covered": 1846,
+        "coverable": 1971,
+        "covered": 1845,
         "rate": 93.6
       }
     },
-    "2025-12-07": {
+    "2025-12-16": {
       "newer": {
-        "coverable": 174,
-        "covered": 174,
+        "coverable": 175,
+        "covered": 175,
         "rate": 100.0
       },
       "older": {
-        "coverable": 1972,
-        "covered": 1846,
+        "coverable": 1971,
+        "covered": 1845,
         "rate": 93.6
       }
     }
